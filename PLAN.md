@@ -13,7 +13,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 
 ## Thursday: the agent
 - [x] Extract text from PDF, text and URL; split it into chunks
-- [ ] Embeddings, saved with the chunks; same document twice makes no duplicates
+- [x] Embeddings, saved with the chunks; same document twice makes no duplicates
 - [ ] Pick one language version per page, so copies in uz/ru/en do not fill the top 5
 - [ ] Search: top 5 chunks. Test Uzbek and Russian questions early
 - [ ] `POST /api/chat`: streaming, tools `search_documents` and `create_ticket`
@@ -39,6 +39,10 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 ## Decisions
 - **Gemini free tier, if the teacher agrees.** Model code stays in one file, so OpenAI can replace it.
   Check the real daily limit in AI Studio before the final choice.
+- **Embedding model: `gemini-embedding-2`.** It has a free tier, reports real token counts (our test
+  of `gemini-embedding-001` returned none) and has no shutdown date.
+- **Same document = same clean text.** We hash the text, not the file or the address, because the HTML
+  of a page can change while its text stays the same.
 - **Cost is an estimate.** We log real tokens at the paid list price; $0 would make the budget untestable.
 - **No LangChain.** The agent loop is our own code, so every step can be explained.
 - **Exact vector search, no index.** Our collection is small; an index is faster but can miss results.
