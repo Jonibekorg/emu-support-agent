@@ -12,7 +12,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] Live on Vercel, Render and Neon
 
 ## Thursday: the agent
-- [ ] Extract text from PDF, text and URL; split it into chunks
+- [x] Extract text from PDF, text and URL; split it into chunks
 - [ ] Embeddings, saved with the chunks; same document twice makes no duplicates
 - [ ] Pick one language version per page, so copies in uz/ru/en do not fill the top 5
 - [ ] Search: top 5 chunks. Test Uzbek and Russian questions early
