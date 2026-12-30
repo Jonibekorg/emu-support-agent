@@ -97,8 +97,22 @@ def test_html_table_keeps_column_names_next_to_values():
         "Tariff: Office; Weight: Next 1 kg; Zone 0: 3 000; Zone 1: 6 000",
         "After 20 kg",
         "After 20 kg | Tariff: Office; Weight: 1 kg; Zone 0: 2 000; Zone 1: 5 000",
-        "After 20 kg | Tariff: Door; Weight: 1 kg; Zone 0: 32 000; Zone 1: 35 000",
+        "Tariff: Door; Weight: 1 kg; Zone 0: 32 000; Zone 1: 35 000",
     ]
+
+
+def test_html_keeps_the_title_of_an_article_but_not_the_site_header():
+    html = """<header>Login</header><article><header><h1>Prices</h1></header><p>22 000</p></article>
+      <footer>Contacts</footer>"""
+    assert html_to_text(html)[1] == "Prices\n\n22 000"
+
+
+def test_html_paragraphs_get_an_empty_line_and_lines_do_not():
+    html = """<div><details><summary>Is it free?</summary><div><p>Yes.</p><p>In the app.</p></div>
+      </details><details><summary>How long?</summary><ul><li>1 day</li><li>2 days</li></ul>
+      </details></div>"""
+    expected = "Is it free?\nYes.\nIn the app.\n\nHow long?\n1 day\n2 days"
+    assert html_to_text(html)[1] == expected
 
 
 def test_html_without_text():

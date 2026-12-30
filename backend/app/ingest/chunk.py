@@ -39,9 +39,11 @@ def _find_end(text: str, start: int, size: int) -> int:
 
 
 def _next_start(text: str, end: int, overlap: int) -> int:
-    """Step back so neighbours share some text, but do not start in the middle of a word."""
+    """Step back so neighbours share some text. Start at a new line if there is one: half of
+    a table row would show a price without its tariff. If not, start at a new word."""
     start = end - overlap
-    for position in range(start, end):
-        if text[position].isspace():
+    for mark in ("\n", " "):
+        position = text.find(mark, start, end)
+        if position != -1:
             return position + 1
     return start

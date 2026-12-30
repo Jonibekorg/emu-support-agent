@@ -35,6 +35,15 @@ def test_cuts_between_paragraphs_when_possible():
     assert chunks == [first.strip(), second.strip()]
 
 
+def test_chunks_start_with_a_whole_table_row():
+    row = (
+        "Tariff: Office; Weight: {} kg; Zone 0: 22 000; Zone 1: 25 000; Zone 2: 27 000; Zone 3: 29"
+    )
+    chunks = split_text("\n".join(row.format(number) for number in range(50)))
+    assert len(chunks) > 2
+    assert all(chunk.startswith("Tariff: Office") for chunk in chunks)
+
+
 def test_one_very_long_word_is_cut():
     assert [len(chunk) for chunk in split_text("x" * 2000, overlap=0)] == [800, 800, 400]
 
