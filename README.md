@@ -9,6 +9,13 @@ for a human.
 > Student project, not an official EMU Express service. **In progress:** the foundation is ready, the
 > chat is not built yet. See [PLAN.md](PLAN.md).
 
+## Live links
+
+- Website: https://emu-support-agent.vercel.app
+- Backend health check: https://emu-support-api.onrender.com/health
+
+The free backend sleeps after about 15 minutes without visitors, so the first visit can take a minute.
+
 ## Architecture
 
 ```mermaid

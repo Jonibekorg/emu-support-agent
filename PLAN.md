@@ -9,7 +9,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] All tables in the first migration
 - [x] Hello frontend with a "waking up" state
 - [x] CI: lint and tests for backend and frontend
-- [ ] Live on Vercel, Render and Neon
+- [x] Live on Vercel, Render and Neon
 
 ## Thursday: the agent
 - [ ] Extract text from PDF, text and URL; split it into chunks
