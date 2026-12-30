@@ -14,7 +14,7 @@ from app.ingest.chunk import split_text
 from app.ingest.extract import DocumentError
 
 SHORT_TEXT = "Yetkazib berish 1 kg: 22 000 so'm"
-LONG_TEXT = "Доставка по городу стоит 22 000 сум. " * 2500  # More than 100 chunks: two calls.
+LONG_TEXT = "Доставка по городу стоит 22 000 сум. " * 1500  # More than 50 chunks: two calls.
 
 
 class FakeAi:

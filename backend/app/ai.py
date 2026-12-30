@@ -22,7 +22,9 @@ API_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 EMBEDDING_MODEL = "gemini-embedding-2"
 # The paid list price. We use the free tier, but $0 would make the daily budget untestable.
 EMBEDDING_USD_PER_MILLION_TOKENS = Decimal("0.20")
-BATCH_SIZE = 100  # Google refuses more texts than this in one call.
+# Google accepts up to 100 texts in one call, but our free tier allows 30,000 tokens per minute.
+# 50 chunks need about 21,000. It also allows 100 texts per minute and 1,000 per day.
+BATCH_SIZE = 50
 
 TIMEOUT_S = 60
 MAX_TRIES = 3

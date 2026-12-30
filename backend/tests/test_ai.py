@@ -7,7 +7,7 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from app.ai import AiError, GeminiClient
+from app.ai import BATCH_SIZE, AiError, GeminiClient
 from app.db.models import EMBEDDING_SIZE
 from app.logs import logger
 
@@ -59,9 +59,9 @@ def test_request_has_the_title_the_text_and_the_size():
     assert KEY not in str(request.url)
 
 
-def test_101_chunks_need_two_calls_and_keep_their_order():
-    first, second = FakeGoogle().embed(["text"] * 101)
-    assert [vector[0] for vector in first.vectors] == list(range(100))
+def test_many_chunks_need_two_calls_and_keep_their_order():
+    first, second = FakeGoogle().embed(["text"] * (BATCH_SIZE + 1))
+    assert [vector[0] for vector in first.vectors] == list(range(BATCH_SIZE))
     assert len(second.vectors) == 1
 
 

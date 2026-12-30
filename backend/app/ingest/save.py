@@ -13,9 +13,9 @@ from app.ingest.chunk import split_text
 from app.ingest.extract import DocumentError
 from app.logs import logger
 
-# About 350,000 characters. Protects the free AI limit and the small memory of the server.
-# Our real pages have 22 to 43 chunks. More than 100 was never tested on the free tier.
-MAX_CHUNKS = 500
+# About 210,000 characters. The free AI limit is 1,000 chunks per day, for all documents and
+# questions together, so one document must not use it all. Our real pages have 22 to 43 chunks.
+MAX_CHUNKS = 300
 # If the server stops in the middle of a save, the document can be tried again after this time.
 STUCK_AFTER = timedelta(minutes=10)
 
