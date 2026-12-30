@@ -1,6 +1,7 @@
 # Build plan
 
-One step at a time: build, test, commit, deploy, explain. Deadline: Saturday 2 January 2027, 23:59.
+One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday 2 January 2027,
+17:00 (the official one is 23:59).
 
 ## Wednesday: foundation
 - [x] Monorepo, local Postgres with pgvector
@@ -13,6 +14,7 @@ One step at a time: build, test, commit, deploy, explain. Deadline: Saturday 2 J
 ## Thursday: the agent
 - [ ] Extract text from PDF, text and URL; split it into chunks
 - [ ] Embeddings, saved with the chunks; same document twice makes no duplicates
+- [ ] Pick one language version per page, so copies in uz/ru/en do not fill the top 5
 - [ ] Search: top 5 chunks. Test Uzbek and Russian questions early
 - [ ] `POST /api/chat`: streaming, tools `search_documents` and `create_ticket`
 - [ ] Citations checked by code, with the exact passage
@@ -22,18 +24,22 @@ One step at a time: build, test, commit, deploy, explain. Deadline: Saturday 2 J
 ## Friday: admin, safety, evaluation
 - [ ] Admin login with hashed passwords
 - [ ] Admin pages: documents, conversations, tickets, usage
-- [ ] Rate limit per IP and hard daily budget
+- [ ] Rate limit per IP (check how Render passes the real address) and hard daily budget
 - [ ] Prompt injection tests: in a chat message and in a document
 - [ ] 25 test questions, 5 of them not answerable
+- [ ] A safe way for the evaluation to pass the rate limit, and for the teacher to run it
 - [ ] `eval/run_eval.py` and the first result table
 
 ## Saturday: finish
 - [ ] Change one thing, run the evaluation again, compare
 - [ ] README: architecture, results, trade-offs, limits
-- [ ] No new features after 16:00
+- [ ] No new features after 12:00
 - [ ] Run the teacher's checklist on a phone, search the Git history for keys, send
 
 ## Decisions
+- **Gemini free tier, if the teacher agrees.** Model code stays in one file, so OpenAI can replace it.
+  Check the real daily limit in AI Studio before the final choice.
+- **Cost is an estimate.** We log real tokens at the paid list price; $0 would make the budget untestable.
 - **No LangChain.** The agent loop is our own code, so every step can be explained.
 - **Exact vector search, no index.** Our collection is small; an index is faster but can miss results.
 - **Facts come only from a new search.** Chat history helps to understand a question, but a deleted
