@@ -14,7 +14,7 @@ from app.ingest.extract import DocumentError
 from app.logs import logger
 
 # About 350,000 characters. Protects the free AI limit and the small memory of the server.
-# The free tier seems to allow about 100 chunks per minute, so 500 fit into STUCK_AFTER.
+# Our real pages have 22 to 43 chunks. More than 100 was never tested on the free tier.
 MAX_CHUNKS = 500
 # If the server stops in the middle of a save, the document can be tried again after this time.
 STUCK_AFTER = timedelta(minutes=10)

@@ -9,6 +9,7 @@ from pydantic import SecretStr
 
 from app.ai import AiError, GeminiClient
 from app.db.models import EMBEDDING_SIZE
+from app.logs import logger
 
 KEY = "very-secret-key"
 
@@ -73,13 +74,16 @@ def test_cost_uses_real_tokens_and_the_paid_price():
 def test_missing_token_count_is_never_free():
     vectors = [{"values": [0.1] * EMBEDDING_SIZE}]
     [batch] = FakeGoogle(httpx2.Response(200, json={"embeddings": vectors})).embed(["text"])
-    assert batch.input_tokens > 0 and batch.cost_usd > 0
+    assert batch.input_tokens == len("title: Tariffs | text: text")
+    assert batch.cost_usd > 0
 
 
-def test_rate_limit_waits_as_long_as_google_says():
+def test_rate_limit_waits_as_long_as_google_says(caplog, monkeypatch):
+    monkeypatch.setattr(logger, "propagate", True)  # So that caplog can see our logs.
     google = FakeGoogle(rate_limit(delay="7s"))
     assert len(google.embed(["a"])) == 1
     assert google.waits == [7]
+    assert caplog.records[0].fields["limits"] == ["EmbedRequestsPerMinute"]
 
 
 @pytest.mark.parametrize(

@@ -4,6 +4,7 @@ Documentation: https://ai.google.dev/gemini-api/docs/embeddings
 """
 
 import random
+import re
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -90,8 +91,9 @@ class GeminiClient:
         if len(vectors) != len(texts) or any(len(v) != EMBEDDING_SIZE for v in vectors):
             raise AiError("The AI service sent an unexpected answer.")
 
-        # Without a real count, guess high: 2 characters per token. Never log a free call.
-        tokens = tokens or sum(len(text) for text in texts) // 2 + 1
+        # Without a real count, guess high: 1 token per character (EMU pages have about 2
+        # characters per token). A call must never look free.
+        tokens = tokens or sum(len(text) for text in texts)
         cost = tokens * EMBEDDING_USD_PER_MILLION_TOKENS / 1_000_000
         return EmbeddingBatch(vectors, EMBEDDING_MODEL, tokens, cost, latency_ms)
 
@@ -114,7 +116,12 @@ class GeminiClient:
                     return response, latency_ms
 
                 status = response.status_code if response is not None else None
-                fields = {"status": status, "attempt": attempt, "latency_ms": latency_ms}
+                fields = {
+                    "status": status,
+                    "attempt": attempt,
+                    "latency_ms": latency_ms,
+                    "limits": _limits_hit(response),
+                }
                 logger.warning("ai_call_failed", extra={"fields": fields})
 
                 wait = _seconds_to_wait(response, attempt)
@@ -133,9 +140,14 @@ def _seconds_to_wait(response: httpx2.Response | None, attempt: int) -> float:
     if response.status_code != 429:
         # 400, 401 or 403: a wrong key or a wrong request stays wrong.
         raise AiError("The AI service refused the request. Check GEMINI_API_KEY.")
-    if "PerDay" in response.text:
+    if any("PerDay" in limit for limit in _limits_hit(response)):
         raise AiError("The daily limit of the AI service is used up. Try again tomorrow.")
     return max(wait, _google_retry_delay(response))
+
+
+def _limits_hit(response: httpx2.Response | None) -> list[str]:
+    """The names of the limits in a 429 answer: requests or tokens, per minute or per day."""
+    return re.findall(r'"quotaId":\s*"(\w[\w-]*)"', response.text) if response is not None else []
 
 
 def _google_retry_delay(response: httpx2.Response) -> float:
