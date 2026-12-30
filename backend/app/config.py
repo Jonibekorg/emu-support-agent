@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     database_url: str
     test_database_url: str | None = None
     frontend_origin: str = "http://localhost:3000"
+    # Empty is allowed: the app and the tests start without a key, only AI calls need it.
+    # SecretStr prints as "**********", so the key cannot appear in a log by accident.
+    gemini_api_key: SecretStr = SecretStr("")
 
     @field_validator("database_url", "test_database_url")
     @classmethod
