@@ -14,7 +14,7 @@ from app.db.session import make_session_factory
 from app.main import create_app
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_URL = "postgresql://postgres:postgres@localhost:5433/emu_support_test"
+DEFAULT_URL = "postgresql://postgres:postgres@127.0.0.1:5433/emu_support_test"
 
 
 def alembic_config(url: str) -> Config:
