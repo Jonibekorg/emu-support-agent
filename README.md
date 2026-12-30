@@ -54,3 +54,9 @@ They need the local database from `docker compose`, but no API key.
 cd backend
 .\.venv\Scripts\python.exe -m pytest
 ```
+
+## Secrets
+
+Keys live only in Render and Vercel settings and in local `.env` files, which Git ignores. If you
+search the history for OpenAI-style keys, the only match is the npm package `queue-microtask` in
+`package-lock.json`.
