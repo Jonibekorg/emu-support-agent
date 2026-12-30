@@ -1,0 +1,56 @@
+# EMU Express support agent
+
+[![CI](https://github.com/Jonibekorg/emu-support-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Jonibekorg/emu-support-agent/actions/workflows/ci.yml)
+
+A support website that answers customer questions from the public documents of EMU Express, a delivery
+service in Uzbekistan, and shows the source of every answer. When it cannot answer, it opens a ticket
+for a human.
+
+> Student project, not an official EMU Express service. **In progress:** the foundation is ready, the
+> chat is not built yet. See [PLAN.md](PLAN.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    customer([Customer or admin]) --> web[Next.js on Vercel]
+    web --> api[FastAPI on Render]
+    api --> db[(Neon Postgres + pgvector)]
+    api -.planned.-> ai[AI model API]
+```
+
+## Run it locally
+
+You need Python 3.12, Node.js 24 and Docker. Commands are for PowerShell.
+
+Database and backend:
+
+```powershell
+docker compose up -d --wait
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --no-access-log --port 8010
+```
+
+Frontend, in a second terminal:
+
+```powershell
+cd frontend
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Open http://localhost:3000. The status should say "Online".
+
+## Tests
+
+They need the local database from `docker compose`, but no API key.
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest
+```
