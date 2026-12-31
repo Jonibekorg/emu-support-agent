@@ -34,8 +34,8 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] `eval/run_eval.py` and the first result table
 
 ## Saturday: finish
-- [ ] Change one thing, run the evaluation again, compare. First idea: one whole chunk for
-      every PDF page (see "Price questions" below)
+- [x] Change one thing, run the evaluation again, compare: one whole chunk for every PDF page. Not
+      better, so we did not keep it (see "Whole PDF pages" below)
 - [ ] README: architecture, results, trade-offs, limits
 - [ ] No new features after 12:00
 - [ ] Run the teacher's checklist on a phone, search the Git history for keys, send
@@ -149,6 +149,19 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
     One whole chunk per PDF page could repair this. Only starting a new chunk at every page is not
     enough: this page has 903 characters and a chunk at most 800. The longest page has 1,184.
   - Courier for 5 kg: it gave the right rates (25 000 up to 3 kg, then 2 000 per kg), but not the sum.
+- **Whole PDF pages: tested and not kept.** One chunk per page gave 22 of 25 (`eval/results/pdf-pages.md`),
+  the old chunks 23. We asked the 8 price questions 3 more times each way and read all answers. With
+  the full round that is 32 answers each. The rules say 25 good with the old chunks and 26 with whole
+  pages. After reading: 25 and 23, because 3 "good" answers were wrong. This difference can be chance.
+  We did not keep it because it did not repair the question it was made for:
+  - Philadelphia: whole pages never said "1,200" again, but were right in 0 of 4 answers (old: 1 of 4).
+    The page with 41 countries is now one chunk, too general for a search, so the zone of the United
+    States was never found. The rules called 2 of these answers good: they listed the prices of all
+    zones, and the right number was one of them.
+  - The village near Boysun: right in 1 of 4 (old: 3 of 4). The others took zone 3 instead of 2. The
+    old chunks made this mistake too, so it can be chance. One wrong answer passed the rules, because
+    it also named the calculator.
+  - Courier for 5 kg: 2 of 4 (old: 1 of 4). The passage was always found; only the sum was missing.
 - **Simple rules grade the answers, not another AI.** A rule is free and always gives the same grade. The
   weak point: it only looks for certain words and numbers, so a person must read the answers. The raw
   answers are saved, so after a change of the rules `--regrade` works without new AI calls.
