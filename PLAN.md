@@ -15,7 +15,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] Extract text from PDF, text and URL; split it into chunks
 - [x] Embeddings, saved with the chunks; same document twice makes no duplicates
 - [x] Pick one language version per page, so copies in uz/ru/en do not fill the top 5
-- [ ] Search: top 5 chunks. Test Uzbek and Russian questions early
+- [x] Search: top 5 chunks. Test Uzbek and Russian questions early
 - [ ] `POST /api/chat`: streaming, tools `search_documents` and `create_ticket`
 - [ ] Citations checked by code, with the exact passage
 - [ ] Conversation memory for follow-up questions
@@ -31,7 +31,8 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [ ] `eval/run_eval.py` and the first result table
 
 ## Saturday: finish
-- [ ] Change one thing, run the evaluation again, compare
+- [ ] Change one thing, run the evaluation again, compare. First idea: start a new chunk at every PDF
+      page (see "Price questions" below)
 - [ ] README: architecture, results, trade-offs, limits
 - [ ] No new features after 12:00
 - [ ] Run the teacher's checklist on a phone, search the Git history for keys, send
@@ -52,6 +53,12 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - **Cost is an estimate.** We log real tokens at the paid list price; $0 would make the budget untestable.
 - **No LangChain.** The agent loop is our own code, so every step can be explained.
 - **Exact vector search, no index.** Our collection is small; an index is faster but can miss results.
+- **No minimum similarity.** A question about the weather scored 0.63, and a real one about our phone
+  number also 0.63. So the agent must read the passages and decide if the answer is there.
+- **Price questions are the weak point.** 12 of 12 general questions found the right passage in the top
+  5, but only 5 of 6 about home delivery prices. The PDF table is glued to the page before it, and an
+  international price row can rank higher. One chunk per PDF page moved the worst case from place 7 to
+  1, but another from 4 to 6, so the evaluation must decide.
 - **Facts come only from a new search.** Chat history helps to understand a question, but a deleted
   document must not be answered from memory.
 - **Tickets can start without a contact.** "Let me talk to a human" creates one immediately.

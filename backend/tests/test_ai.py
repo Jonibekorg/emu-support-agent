@@ -42,10 +42,11 @@ class FakeGoogle:
             raise answer
         return answer
 
+    def client(self, key: str = KEY) -> GeminiClient:
+        return GeminiClient(SecretStr(key), httpx2.MockTransport(self.answer), self.waits.append)
+
     def embed(self, chunks: list[str], key: str = KEY):
-        transport = httpx2.MockTransport(self.answer)
-        client = GeminiClient(SecretStr(key), transport, self.waits.append)
-        return list(client.embed_document("Tariffs", chunks))
+        return list(self.client(key).embed_document("Tariffs", chunks))
 
 
 def test_request_has_the_title_the_text_and_the_size():
@@ -127,3 +128,18 @@ def test_without_a_key_nothing_is_sent():
     with pytest.raises(AiError, match="missing"):
         google.embed(["a"], key=" ")
     assert google.requests == []
+
+
+def test_question_is_marked_as_a_question():
+    google = FakeGoogle()
+    assert len(google.client().embed_question("Narxi qancha?").vectors) == 1
+    [item] = json.loads(google.requests[0].content)["requests"]
+    text = "task: question answering | query: Narxi qancha?"
+    assert item["content"]["parts"] == [{"text": text}]
+
+
+def test_customer_does_not_wait_long_for_a_busy_ai():
+    google = FakeGoogle(rate_limit(delay="34s"))
+    with pytest.raises(AiError, match="busy"):
+        google.client().embed_question("Narxi qancha?")
+    assert google.waits == []
