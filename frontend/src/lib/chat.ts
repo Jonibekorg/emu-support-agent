@@ -85,12 +85,16 @@ export function problemText({ code, retryAfterSeconds }: Problem): string {
       return `The assistant has reached its limit for today. Please try again ${waitText(retryAfterSeconds)}.`;
     case "busy":
       return "The assistant is busy. Please try again in a minute.";
+    case "wrong_login":
+      return "The email or the password is wrong.";
+    case "too_many_attempts":
+      return `Too many wrong passwords. Please try again ${waitText(retryAfterSeconds)}.`;
     case "conversation_lost":
       return "This conversation is no longer available. Try again to start a new one.";
     case "no_connection":
       return "The connection was lost. Check your internet and try again.";
     default:
-      return "The assistant cannot answer right now. Please try again later.";
+      return "This does not work right now. Please try again later.";
   }
 }
 
