@@ -89,7 +89,7 @@ def db(session_factory):
             )
     yield session_factory
     with session_factory.begin() as session:
-        session.execute(text("TRUNCATE documents, chunks, usage_log, conversations CASCADE"))
+        session.execute(text("TRUNCATE documents, usage_log, chat_requests, conversations CASCADE"))
 
 
 def send(db, database_url, ai, message="Narxi qancha?", **body):

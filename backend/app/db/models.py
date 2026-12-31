@@ -143,3 +143,16 @@ class UsageLog(Base):
     cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 8))
     latency_ms: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+
+
+class ChatRequest(Base):
+    """One row for every message that was let in. See limits.py; old rows are deleted there."""
+
+    __tablename__ = "chat_requests"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    request_id: Mapped[str] = mapped_column(unique=True)
+    address: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+    # Empty while the answer is being written: its cost is not known yet.
+    finished_at: Mapped[datetime | None]

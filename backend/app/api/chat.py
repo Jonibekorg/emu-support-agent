@@ -8,21 +8,31 @@ Events, in this order:
   done          {}                        the answer is complete and saved
   error         {"code"}                  instead of done: "busy" (try again in a minute)
                                           or "unavailable"
+
+A refused message gets a normal JSON answer instead: {"detail": {"code", "retry_after_s"}}
+  429 "too_many_messages"  this visitor wrote too much
+  503 "daily_limit"        the budget of today is used up
+  503 "busy"               the rest of the budget is reserved for answers that still run
 """
 
 import json
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Generator
+from contextlib import closing
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import AfterValidator, BaseModel, StringConstraints
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.types import Receive, Scope, Send
 
 from app.agent import Agent
 from app.ai import AiBusyError, AiError
+from app.config import Settings
 from app.db.models import Conversation, Message
+from app.limits import LimitError, admit, client_address, finish
 from app.logs import logger
 
 router = APIRouter(prefix="/api", tags=["chat"])
@@ -34,7 +44,7 @@ def _no_zero_byte(text: str) -> str:
     return text
 
 
-class ChatRequest(BaseModel):
+class ChatMessage(BaseModel):
     message: Annotated[
         str,
         StringConstraints(strip_whitespace=True, min_length=1, max_length=2000),
@@ -43,26 +53,71 @@ class ChatRequest(BaseModel):
     conversation_id: uuid.UUID | None = None
 
 
+class ChatStream(StreamingResponse):
+    """Always ends the answer properly, also when the customer closes the page.
+
+    Without this, Python leaves the stopped answer open for a while (seen in a real test). Then
+    the cost of its last AI call is missing in the budget.
+    """
+
+    def __init__(self, events: Generator[str], when_over: Callable[[], None]) -> None:
+        # Nobody on the way may collect the pieces and send them all at the end.
+        headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+        super().__init__(events, media_type="text/event-stream", headers=headers)
+        self._events = events
+        self._when_over = when_over
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await run_in_threadpool(self._end)
+
+    def _end(self) -> None:
+        self._events.close()  # The agent logs what its last call cost.
+        self._when_over()
+
+
 @router.post("/chat")
-def chat(body: ChatRequest, request: Request) -> StreamingResponse:
+def chat(body: ChatMessage, request: Request) -> StreamingResponse:
     state = request.app.state
-    conversation_id = _save_question(state.session_factory, body)
+    request_id = request.state.request_id
+    try:
+        conversation_id = _save_question(
+            state.session_factory, state.settings, body, client_address(request), request_id
+        )
+    except LimitError as error:
+        # Without the address: it does not belong in the logs.
+        fields = {"request_id": request_id, "code": error.code}
+        logger.warning("chat_refused", extra={"fields": fields})
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS
+            if error.code == "too_many_messages"
+            else status.HTTP_503_SERVICE_UNAVAILABLE,
+            {"code": error.code, "retry_after_s": error.retry_after_s},
+            headers={"Retry-After": str(error.retry_after_s)},
+        ) from None
     agent = Agent(
         state.session_factory,
         state.ai,
         conversation_id=conversation_id,
-        request_id=request.state.request_id,
+        request_id=request_id,
     )
-    return StreamingResponse(
-        _events(agent, conversation_id, body.message, request.state.request_id),
-        media_type="text/event-stream",
-        # Nobody on the way may collect the pieces and send them all at the end.
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    return ChatStream(
+        _events(agent, conversation_id, body.message, request_id),
+        when_over=lambda: finish(state.session_factory, request_id),
     )
 
 
-def _save_question(session_factory: sessionmaker[Session], body: ChatRequest) -> uuid.UUID:
+def _save_question(
+    session_factory: sessionmaker[Session],
+    settings: Settings,
+    body: ChatMessage,
+    address: str,
+    request_id: str,
+) -> uuid.UUID:
     with session_factory.begin() as session:
+        admit(session, settings, address, request_id)
         if body.conversation_id is None:
             conversation = Conversation()
             session.add(conversation)
@@ -77,12 +132,14 @@ def _save_question(session_factory: sessionmaker[Session], body: ChatRequest) ->
 
 def _events(
     agent: Agent, conversation_id: uuid.UUID, message: str, request_id: str
-) -> Iterator[str]:
+) -> Generator[str]:
     """The status 200 is already sent, so from here a problem must be an event."""
     yield _sse("conversation", {"id": str(conversation_id)})
     try:
-        for name, data in agent.answer(message):
-            yield _sse(name, data)
+        # closing: when this generator is closed, the agent must end at once too.
+        with closing(agent.answer(message)) as events:
+            for name, data in events:
+                yield _sse(name, data)
         yield _sse("done", {})
     except Exception as error:
         # The details are for our log. The customer only learns if trying again can help.

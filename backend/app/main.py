@@ -30,7 +30,7 @@ def create_app(
         allow_origins=[settings.frontend_origin],
         allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
-        expose_headers=["X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
     # Added last, so it runs first and also logs requests that CORS answers itself.
     app.add_middleware(RequestLogMiddleware)

@@ -24,7 +24,9 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 ## Friday: admin, safety, evaluation
 - [ ] Admin login with hashed passwords
 - [ ] Admin pages: documents, conversations, tickets, usage
-- [ ] Rate limit per IP (check how Render passes the real address) and hard daily budget
+- [x] Rate limit per IP and hard daily budget (done early, so the chat never goes online without them)
+- [ ] After the deploy: send a message; the Render log must not show `visitor_address_missing`. Then
+      check that Wi-Fi and phone data each have their own limit
 - [ ] Prompt injection tests: in a chat message and in a document
 - [ ] 25 test questions, 5 of them not answerable
 - [ ] A safe way for the evaluation to pass the rate limit, and for the teacher to run it
@@ -59,6 +61,17 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
   copies. The rule works for sites that name a main version (`hreflang="x-default"`), as emu.uz does.
   A new version of a saved page is refused until the old one is deleted, so old and new prices never
   mix.
+- **Limits: 5 messages per minute and 50 per day for one address; $1 and 450 AI calls per day for
+  all.** In a small test a message cost $0.001 to $0.006 and 2 calls, so the calls run out first, after
+  roughly 100 to 200 messages. All four numbers can be changed in Render without new code.
+- **The budget is hard.** Before an answer starts, we reserve the most it can cost ($0.13 and 4 calls).
+  So many messages in the same moment cannot break it. Document uploads count too, but nothing stops
+  them yet; that comes with the admin pages.
+- **The budget day starts at midnight in California**, like Google's free limit.
+- **The visitor's address comes from `CF-Connecting-IP`.** Cloudflare, in front of Render, refuses
+  requests that fake it (tested: 403). `X-Forwarded-For` can be faked. The browser must call Render
+  directly: through Vercel, all customers would share one address. We delete addresses after 2 days,
+  when the next message comes, and never log them.
 - **Cost is an estimate.** We log real tokens at the paid list price; $0 would make the budget untestable.
 - **No LangChain.** The agent loop is our own code, so every step can be explained.
 - **Exact vector search, no index.** Our collection is small; an index is faster but can miss results.
