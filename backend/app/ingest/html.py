@@ -3,7 +3,7 @@
 import re
 from itertools import zip_longest
 
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, NavigableString, SoupStrainer, Tag
 
 from app.ingest.extract import clean_text
 
@@ -51,6 +51,18 @@ def html_to_text(html: str | bytes) -> tuple[str, str]:
     text = re.sub(r"\s*\f\s*", "\n\n", text)
     text = clean_text(text, "This page has no readable text.")
     return title, text
+
+
+def default_version(html: str | bytes) -> str | None:
+    """The address of the page's main language version, if the page names one.
+
+    <link rel="alternate" hreflang="x-default" href="..."> is the same in every translation.
+    """
+    links = BeautifulSoup(html, "html.parser", parse_only=SoupStrainer("link"))
+    for link in links.find_all("link", rel="alternate", href=True):
+        if link.get("hreflang", "").lower() == "x-default":
+            return link["href"].strip() or None
+    return None
 
 
 def _table_lines(table: Tag) -> list[str]:

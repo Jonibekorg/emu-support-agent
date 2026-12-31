@@ -32,13 +32,34 @@ def redirect(location):
 
 def test_web_page():
     page = httpx2.Response(200, html="<title>Prices</title><body><p>22 000 UZS</p></body>")
-    assert load("https://site.test/prices", page) == ("Prices", "22 000 UZS")
+    url = "https://site.test/prices"
+    assert load(url, page) == ("Prices", "22 000 UZS", url)
+
+
+@pytest.mark.parametrize("address", ["https://site.test/uz/faq", "/uz/faq"])
+def test_all_languages_of_a_page_have_the_same_key(address):
+    html = (
+        '<link rel="alternate" hrefLang="ru" href="https://site.test/ru/faq"/>'
+        f'<link rel="alternate" hrefLang="x-default" href="{address}"/><p>FAQ</p>'
+    )
+    for language in ("uz", "ru", "en"):
+        page = load(f"https://site.test/{language}/faq", httpx2.Response(200, html=html))
+        assert page.page_key == "https://site.test/uz/faq"
+
+
+def test_page_without_a_usable_main_version_is_its_own_key():
+    html = '<link rel="alternate" hreflang="x-default" href="http://site.test:port/"><p>FAQ</p>'
+    answers = [redirect("/ru/faq#prices"), httpx2.Response(200, html=html)]
+    assert load("https://site.test/faq", *answers).page_key == "https://site.test/ru/faq"
 
 
 def test_follows_a_redirect_and_keeps_the_first_file_name():
     file = httpx2.Response(200, text="Narx: 22 000 so‘m")
     answers = [redirect("https://files.test/8f3a.txt"), file]
-    assert load("https://site.test/tarif.txt", *answers) == ("tarif.txt", "Narx: 22 000 so‘m")
+    page = load("https://site.test/tarif.txt", *answers)
+    assert (page.title, page.text) == ("tarif.txt", "Narx: 22 000 so‘m")
+    # Not the storage address: the next upload of the file will have another one.
+    assert page.page_key == "https://site.test/tarif.txt"
 
 
 @pytest.mark.parametrize(

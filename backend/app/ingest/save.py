@@ -28,11 +28,13 @@ def save_document(
     name: str,
     source_type: str,
     source_url: str | None = None,
+    page_key: str | None = None,
     request_id: str,
 ) -> Document:
     """Returns the document. Look at its status: "failed" comes with a message in `error`.
 
     The same text again returns the document we already have, and costs nothing.
+    Another version of a page we already have (a translation or an update) is refused.
     """
     chunks = split_text(text)
     if not chunks:
@@ -49,6 +51,7 @@ def save_document(
         name=name,
         source_type=source_type,
         source_url=source_url,
+        page_key=page_key,
     )
     if claim:
         document_id, started_at = claim
@@ -78,13 +81,12 @@ def save_document(
 def _claim(session_factory: sessionmaker[Session], **values) -> tuple[int, datetime] | None:
     """Decides who does the work. Returns None if the text is already saved or being saved.
 
-    It is one database command, so of two identical saves at the same moment only one wins.
+    The insert is one database command, so of two identical saves at the same moment only one wins.
+    Raises DocumentError if another version of the same page is saved or being saved.
     """
     values |= {"status": "processing", "error": None, "created_at": func.now()}
-    may_try_again = or_(
-        Document.status == "failed",
-        (Document.status == "processing") & (Document.created_at < func.now() - STUCK_AFTER),
-    )
+    is_stuck = (Document.status == "processing") & (Document.created_at < func.now() - STUCK_AFTER)
+    may_try_again = or_(Document.status == "failed", is_stuck)
     command = (
         insert(Document)
         .values(values)
@@ -94,7 +96,32 @@ def _claim(session_factory: sessionmaker[Session], **values) -> tuple[int, datet
         .returning(Document.id, Document.created_at)
     )
     with session_factory.begin() as session:
+        page_key = values["page_key"]
+        if page_key:
+            # Two versions of one page at the same moment: the second waits here for the first.
+            session.execute(select(func.pg_advisory_xact_lock(func.hashtext(page_key))))
         row = session.execute(command).first()
+        if row and page_key:
+            other = session.scalar(
+                select(Document)
+                .where(Document.page_key == page_key, Document.id != row.id, ~may_try_again)
+                .limit(1)
+            )
+            if other:  # The error also undoes the insert above.
+                raise DocumentError(
+                    f'Another version of this page is already saved: "{other.name}" '
+                    f"({other.source_url}). Delete it first if you want this one."
+                )
+            # Only stuck saves are left. Stop them, or one could still finish later.
+            session.execute(
+                update(Document)
+                .where(
+                    Document.page_key == page_key,
+                    Document.id != row.id,
+                    Document.status == "processing",
+                )
+                .values(status="failed", error="Another version of this page was saved instead.")
+            )
         return (row.id, row.created_at) if row else None
 
 
