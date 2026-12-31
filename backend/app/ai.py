@@ -8,7 +8,7 @@ import json
 import random
 import re
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from itertools import batched
@@ -94,6 +94,14 @@ class Tool:
 
 
 @dataclass
+class Turn:
+    """One earlier message of a conversation."""
+
+    from_customer: bool
+    text: str
+
+
+@dataclass
 class ToolCall:
     name: str
     args: dict[str, Any]
@@ -124,8 +132,10 @@ class GeminiClient:
     def embed_question(self, question: str) -> EmbeddingBatch:
         return self._embed([f"task: question answering | query: {question}"], CUSTOMER)
 
-    def start_chat(self, system: str, tools: list[Tool], message: str) -> "Chat":
-        return Chat(self, system, tools, message)
+    def start_chat(
+        self, system: str, tools: list[Tool], message: str, earlier: Sequence[Turn] = ()
+    ) -> "Chat":
+        return Chat(self, system, tools, message, earlier)
 
     def _embed(self, texts: list[str], patience: Patience = UPLOAD) -> EmbeddingBatch:
         requests = [
@@ -219,16 +229,33 @@ class Chat:
     Read all of stream(). Then `tool_calls` says what the model wants, and `usage` what it cost.
     """
 
-    def __init__(self, client: GeminiClient, system: str, tools: list[Tool], message: str) -> None:
+    def __init__(
+        self,
+        client: GeminiClient,
+        system: str,
+        tools: list[Tool],
+        message: str,
+        earlier: Sequence[Turn] = (),
+    ) -> None:
         self._client = client
         self._system = system
         self._tools = tools
-        self._contents: list[dict] = [{"role": "user", "parts": [{"text": message}]}]
+        self._contents: list[dict] = []
+        for turn in (*earlier, Turn(True, message)):
+            role = "user" if turn.from_customer else "model"
+            # After a failed answer there are two questions in a row. They become one turn,
+            # because the model expects question and answer to alternate.
+            if not self._contents or self._contents[-1]["role"] != role:
+                self._contents.append({"role": role, "parts": []})
+            self._contents[-1]["parts"].append({"text": turn.text})
         self.tool_calls: list[ToolCall] = []
         self.usage: ChatUsage | None = None
 
     def stream(self, tool_use: Literal["must", "may", "never"]) -> Iterator[str]:
-        """Makes one call and gives the text piece by piece, as the model writes it."""
+        """Makes one call and gives the text piece by piece, as the model writes it.
+
+        In real tests the model sometimes called a tool after "never" too, instead of writing.
+        """
         self.tool_calls = []
         self.usage = None
         mode = {"must": "ANY", "may": "AUTO", "never": "NONE"}[tool_use]

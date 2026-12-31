@@ -19,7 +19,7 @@ A refused message gets a normal JSON answer instead: {"detail": {"code", "retry_
 
 import json
 import uuid
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from contextlib import closing
 from typing import Annotated, Any
 
@@ -31,11 +31,12 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.types import Receive, Scope, Send
 
 from app.agent import Agent
-from app.ai import AiBusyError, AiError
+from app.ai import AiBusyError, AiError, Turn
 from app.config import Settings
 from app.db.models import Conversation, Message
 from app.limits import LimitError, admit, client_address, finish
 from app.logs import logger
+from app.memory import earlier_turns
 
 router = APIRouter(prefix="/api", tags=["chat"])
 
@@ -85,7 +86,7 @@ def chat(body: ChatMessage, request: Request) -> StreamingResponse:
     state = request.app.state
     request_id = request.state.request_id
     try:
-        conversation_id = _save_question(
+        conversation_id, earlier = _save_question(
             state.session_factory, state.settings, body, client_address(request), request_id
         )
     except LimitError as error:
@@ -106,7 +107,7 @@ def chat(body: ChatMessage, request: Request) -> StreamingResponse:
         request_id=request_id,
     )
     return ChatStream(
-        _events(agent, conversation_id, body.message, request_id),
+        _events(agent, conversation_id, body.message, earlier, request_id),
         when_over=lambda: finish(state.session_factory, request_id),
     )
 
@@ -117,7 +118,8 @@ def _save_question(
     body: ChatMessage,
     address: str,
     request_id: str,
-) -> uuid.UUID:
+) -> tuple[uuid.UUID, list[Turn]]:
+    """Returns the conversation and what was said in it before this message."""
     with session_factory.begin() as session:
         admit(session, settings, address, request_id)
         if body.conversation_id is None:
@@ -128,18 +130,23 @@ def _save_question(
             conversation = session.get(Conversation, body.conversation_id)
             if conversation is None:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found")
+        earlier = earlier_turns(session, conversation.id)
         session.add(Message(conversation_id=conversation.id, role="user", content=body.message))
-        return conversation.id
+        return conversation.id, earlier
 
 
 def _events(
-    agent: Agent, conversation_id: uuid.UUID, message: str, request_id: str
+    agent: Agent,
+    conversation_id: uuid.UUID,
+    message: str,
+    earlier: Sequence[Turn],
+    request_id: str,
 ) -> Generator[str]:
     """The status 200 is already sent, so from here a problem must be an event."""
     yield _sse("conversation", {"id": str(conversation_id)})
     try:
         # closing: when this generator is closed, the agent must end at once too.
-        with closing(agent.answer(message)) as events:
+        with closing(agent.answer(message, earlier)) as events:
             for name, data in events:
                 yield _sse(name, data)
         yield _sse("done", {})

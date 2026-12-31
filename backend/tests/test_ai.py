@@ -8,7 +8,7 @@ import pytest
 from pydantic import SecretStr
 
 from app import ai
-from app.ai import BATCH_SIZE, AiBusyError, AiError, GeminiClient, Tool
+from app.ai import BATCH_SIZE, AiBusyError, AiError, GeminiClient, Tool, Turn
 from app.db.models import EMBEDDING_SIZE
 from app.logs import logger
 
@@ -177,6 +177,17 @@ def test_chat_gives_the_text_in_pieces_and_hides_thoughts():
     assert body["toolConfig"]["functionCallingConfig"]["mode"] == "ANY"
     assert body["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "medium"}
     assert KEY not in str(google.requests[0].url)
+
+
+def test_earlier_messages_come_first_and_the_roles_alternate():
+    google = FakeGoogle(stream(([{"text": "Ok"}], "STOP")))
+    earlier = [Turn(True, "6 kg?"), Turn(False, "52 000"), Turn(True, "10 kg?")]
+    list(google.client().start_chat("Rules", [TOOL], "Hello?", earlier).stream("must"))
+    assert json.loads(google.requests[0].content)["contents"] == [
+        {"role": "user", "parts": [{"text": "6 kg?"}]},
+        {"role": "model", "parts": [{"text": "52 000"}]},
+        {"role": "user", "parts": [{"text": "10 kg?"}, {"text": "Hello?"}]},
+    ]
 
 
 def test_tool_call_goes_back_unchanged_with_its_result():
