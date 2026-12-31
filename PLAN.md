@@ -36,7 +36,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 ## Saturday: finish
 - [x] Change one thing, run the evaluation again, compare: one whole chunk for every PDF page. Not
       better, so we did not keep it (see "Whole PDF pages" below)
-- [ ] README: architecture, results, trade-offs, limits
+- [x] README: architecture, results, trade-offs, limits
 - [ ] No new features after 12:00
 - [ ] Run the teacher's checklist on a phone, search the Git history for keys, send
 
