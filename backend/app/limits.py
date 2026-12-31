@@ -54,6 +54,28 @@ class LimitError(Exception):
     retry_after_s: int
 
 
+@dataclass
+class Used:
+    cost_usd: Decimal
+    ai_calls: int
+
+    def has_room(self, settings: Settings, messages: int = 1) -> bool:
+        """Can so many messages start, even if each one costs the most that is possible?"""
+        return (
+            self.cost_usd + messages * MAX_MESSAGE_USD <= settings.daily_budget_usd
+            and self.ai_calls + messages * MAX_CALLS <= settings.daily_ai_calls
+        )
+
+
+def used_today(session: Session) -> Used:
+    """The usage page of the admin shows the same numbers. Embeddings cost money, but Google counts
+    them separately, so they are not in the calls."""
+    is_today = UsageLog.created_at >= TODAY
+    cost = select(func.coalesce(func.sum(UsageLog.cost_usd), 0)).where(is_today)
+    calls = select(func.count()).where(is_today, UsageLog.kind != "embedding")
+    return Used(session.scalar(cost), session.scalar(calls))
+
+
 def client_address(request: Request) -> str:
     """Who is asking. Behind Render the connection itself always comes from a proxy.
 
@@ -132,7 +154,7 @@ def _check_visitor(session: Session, settings: Settings, address: str) -> None:
         if session.scalar(select(func.count()).select_from(mine.subquery())) < limit:
             continue
         if length is None:
-            raise LimitError("too_many_messages", _seconds_until_tomorrow(session))
+            raise LimitError("too_many_messages", seconds_until_tomorrow(session))
         # A place is free again when the oldest message that counts is a minute old.
         newest_first = mine.order_by(ChatRequest.created_at.desc()).offset(max(limit - 1, 0))
         oldest = newest_first.limit(1).scalar_subquery()
@@ -145,34 +167,26 @@ def _check_budget(session: Session, settings: Settings) -> None:
 
     So the budget is a real limit: it holds even if many customers write in the same moment.
     """
-    spent = session.scalar(
-        select(func.coalesce(func.sum(UsageLog.cost_usd), 0)).where(UsageLog.created_at >= TODAY)
-    )
-    calls = session.scalar(
-        select(func.count()).where(UsageLog.created_at >= TODAY, UsageLog.kind != "embedding")
-    )
+    used = used_today(session)
     unfinished = session.scalar(
         select(func.count()).where(
             ChatRequest.finished_at.is_(None),
             ChatRequest.created_at > func.now() - MAX_ANSWER_TIME,
         )
     )
-    messages = unfinished + 1
-    if (
-        spent + messages * MAX_MESSAGE_USD > settings.daily_budget_usd
-        or calls + messages * MAX_CALLS > settings.daily_ai_calls
-    ):
-        fields = {"spent_usd": float(spent), "calls": calls, "unfinished": unfinished}
+    if not used.has_room(settings, messages=unfinished + 1):
+        fields = {
+            "spent_usd": float(used.cost_usd),
+            "calls": used.ai_calls,
+            "unfinished": unfinished,
+        }
         logger.warning("daily_limit_reached", extra={"fields": fields})
         # Is the rest only reserved for answers that still run? Then it is free again soon.
-        if (
-            spent + MAX_MESSAGE_USD <= settings.daily_budget_usd
-            and calls + MAX_CALLS <= settings.daily_ai_calls
-        ):
+        if used.has_room(settings):
             raise LimitError("busy", 60)
-        raise LimitError("daily_limit", _seconds_until_tomorrow(session))
+        raise LimitError("daily_limit", seconds_until_tomorrow(session))
 
 
-def _seconds_until_tomorrow(session: Session) -> int:
+def seconds_until_tomorrow(session: Session) -> int:
     left = select(func.extract("epoch", TODAY + timedelta(days=1) - func.now()))
     return max(1, int(session.scalar(left)) + 1)

@@ -1,8 +1,8 @@
 /** Login of the admins. The addresses are described at the top of backend/app/api/admin.py. */
 
 import { stopAfter } from "./abort";
-import { API_URL, readProblem } from "./api";
-import { problemText, type Problem } from "./chat";
+import { API_URL } from "./api";
+import { problemText, readProblem, type Problem } from "./chat";
 
 // sessionStorage: the browser forgets the token when the tab is closed.
 // Not a cookie: the backend is another site, and many phones block cookies between sites.

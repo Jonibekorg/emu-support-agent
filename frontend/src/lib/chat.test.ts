@@ -6,6 +6,7 @@ import {
   canRetry,
   newExchange,
   problemText,
+  readProblem,
   splitCitations,
   type ChatEvent,
   type Source,
@@ -115,4 +116,15 @@ test("a request stops when the page closes or the time is over", async () => {
   const late = stopAfter(5, new AbortController().signal);
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(late.aborted, true);
+});
+
+test("a refusal keeps its own code, also with the status 404", async () => {
+  const refuse = (status: number, body: string) => readProblem(new Response(body, { status }));
+  const deleted = await refuse(404, '{"detail": {"code": "document_not_found"}}');
+  assert.equal(problemText(deleted), "This document is already deleted.");
+  const busy = await refuse(503, '{"detail": {"code": "busy", "retry_after_s": 60}}');
+  assert.equal(busy.retryAfterSeconds, 60);
+  // The chat answers with a text if the conversation is gone.
+  assert.equal((await refuse(404, '{"detail": "Not found"}')).code, "conversation_lost");
+  assert.equal((await refuse(502, "<html>")).code, "unavailable");
 });

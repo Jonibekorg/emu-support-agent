@@ -4,7 +4,7 @@
   GET    /api/admin/me      -> {"email"}
   POST   /api/admin/logout  -> 204
 
-The documents have their own file, documents.py.
+The pages have their own files: documents.py, conversations.py, tickets.py and usage.py.
 
 Every request except the login needs the header "Authorization: Bearer <token>".
 Errors look like in the chat: {"detail": {"code"}}
@@ -20,7 +20,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, SecretStr
 
 from app import auth
-from app.api import documents
+from app.api import conversations, documents, tickets, usage
 from app.limits import client_address
 from app.logs import logger
 
@@ -88,4 +88,5 @@ def logout(request: Request, credentials: Credentials) -> None:
         auth.log_out(session, credentials.credentials)
 
 
-router.include_router(documents.router)
+for page in (documents, conversations, tickets, usage):
+    router.include_router(page.router)

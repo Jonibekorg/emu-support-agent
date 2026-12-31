@@ -99,7 +99,7 @@ function CitationMark({
   );
 }
 
-function SourceItem({
+export function SourceItem({
   source,
   open,
   onToggle,

@@ -78,12 +78,28 @@ export function splitCitations(text: string): (string | number)[] {
     .map((part) => (/^\[\d+\]$/.test(part) ? Number(part.slice(1, -1)) : part));
 }
 
+/** Why the backend refused a request. */
+export async function readProblem(response: Response): Promise<Problem> {
+  // Only our own refusals have a code. Others can be a text, a list or not JSON at all.
+  const body = await response.json().catch(() => null);
+  const code = body?.detail?.code;
+  if (typeof code !== "string") {
+    return { code: response.status === 404 ? "conversation_lost" : "unavailable" };
+  }
+  const { retry_after_s: retryAfterSeconds, message } = body.detail;
+  return { code, retryAfterSeconds, message };
+}
+
 export function problemText({ code, retryAfterSeconds, message }: Problem): string {
   switch (code) {
     case "bad_document":
       return message ?? "This document cannot be used.";
     case "document_not_found":
       return "This document is already deleted.";
+    case "conversation_not_found":
+      return "This conversation does not exist.";
+    case "ticket_not_found":
+      return "This ticket does not exist any more.";
     case "too_many_messages":
       return `You have sent a lot of messages. Please try again ${waitText(retryAfterSeconds)}.`;
     case "daily_limit":
@@ -108,7 +124,7 @@ export function canRetry({ retryAfterSeconds = 0 }: Problem): boolean {
   return retryAfterSeconds <= 5 * 60;
 }
 
-function waitText(seconds: number | undefined): string {
+export function waitText(seconds: number | undefined): string {
   if (!seconds) return "later";
   if (seconds <= 90) return `in ${seconds} seconds`;
   const minutes = Math.ceil(seconds / 60);
