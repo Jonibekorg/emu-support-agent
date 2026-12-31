@@ -16,7 +16,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] Embeddings, saved with the chunks; same document twice makes no duplicates
 - [x] Pick one language version per page, so copies in uz/ru/en do not fill the top 5
 - [x] Search: top 5 chunks. Test Uzbek and Russian questions early
-- [ ] `POST /api/chat`: streaming, tools `search_documents` and `create_ticket`
+- [x] `POST /api/chat`: streaming, tools `search_documents` and `create_ticket`
 - [ ] Citations checked by code, with the exact passage
 - [ ] Conversation memory for follow-up questions
 - [ ] Customer chat page, works on a phone
@@ -40,6 +40,15 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 ## Decisions
 - **Gemini free tier, if the teacher agrees.** Model code stays in one file, so OpenAI can replace it.
   Check the real daily limit in AI Studio before the final choice.
+- **Chat model: `gemini-3.5-flash-lite`, with "medium" thinking in every call.** Without thinking it
+  made mistakes when it added up prices. The free tier allows 15 calls per minute and 500 per day; one
+  question needs 2 to 4, so about 4 to 7 questions fit into a minute.
+- **At most 4 model calls and 2 searches per message.** The first call must use a tool, so the model
+  cannot answer from memory. The last call must be the answer, so the loop always ends.
+- **Our code chooses the answer language.** With only a prompt, Russian questions got Uzbek answers.
+- **A customer never waits long.** Google once needed 2 minutes for one answer, so a call may take 30
+  seconds and we start no new call after 45. Then the customer sees "busy, try again".
+- **One open ticket per conversation**, and it keeps only a contact that the customer really wrote.
 - **Embedding model: `gemini-embedding-2`.** It has a free tier, reports real token counts (our test
   of `gemini-embedding-001` returned none) and has no shutdown date.
 - **Same document = same clean text.** We hash the text, not the file or the address, because the HTML

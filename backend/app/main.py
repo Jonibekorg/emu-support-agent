@@ -4,7 +4,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api import health
+from app.ai import GeminiClient
+from app.api import chat, health
 from app.config import Settings, get_settings
 from app.db.session import make_session_factory
 from app.logs import RequestLogMiddleware, setup_logging
@@ -13,14 +14,16 @@ from app.logs import RequestLogMiddleware, setup_logging
 def create_app(
     settings: Settings | None = None,
     session_factory: sessionmaker[Session] | None = None,
+    ai: GeminiClient | None = None,
 ) -> FastAPI:
-    """Tests pass their own settings and database; production reads both from the environment."""
+    """Tests pass their own settings, database and AI; production reads the environment."""
     settings = settings or get_settings()
     setup_logging()
 
     app = FastAPI(title="EMU Express support agent")
     app.state.settings = settings
     app.state.session_factory = session_factory or make_session_factory(settings.database_url)
+    app.state.ai = ai or GeminiClient(settings.gemini_api_key)
 
     app.add_middleware(
         CORSMiddleware,
@@ -32,4 +35,5 @@ def create_app(
     # Added last, so it runs first and also logs requests that CORS answers itself.
     app.add_middleware(RequestLogMiddleware)
     app.include_router(health.router)
+    app.include_router(chat.router)
     return app
