@@ -18,6 +18,9 @@ from app.api.chat import ChatStream, _events
 from app.config import Settings
 from app.db.models import ChatRequest, Conversation, Message, UsageLog
 from app.limits import (
+    EVALUATION,
+    EVALUATION_PER_DAY,
+    EVALUATION_PER_MINUTE,
     MAX_ANSWER_TIME,
     MAX_MESSAGE_USD,
     TODAY,
@@ -269,3 +272,78 @@ def test_address_is_never_logged(make_client, capsys):
     output = capsys.readouterr().out
     assert "chat_refused" in output
     assert "198.51.100.7" not in output
+
+
+EVAL_KEY = "only-for-these-tests-0123456789-abcdef"
+EVAL = HOME | {"X-Eval-Key": EVAL_KEY}
+
+
+def test_evaluation_has_its_own_limit(db, make_client):
+    client = make_client(messages_per_minute=1, eval_key=f" {EVAL_KEY}\n")
+    assert write(client).status_code == 200
+    assert write(client).status_code == 429
+    # The same computer, but with the key.
+    codes = [write(client, EVAL).status_code for _ in range(EVALUATION_PER_MINUTE + 1)]
+    assert codes == [200] * EVALUATION_PER_MINUTE + [429]
+    with db() as session:
+        saved = session.scalars(select(ChatRequest.address)).all()
+    assert saved == ["198.51.100.7"] + [EVALUATION] * EVALUATION_PER_MINUTE
+
+    # The evaluation does not use up the messages of the visitor, or the other way round.
+    move_back(db, timedelta(seconds=61))
+    assert write(client).status_code == 200
+
+
+def test_evaluation_limit_per_day(db, make_client):
+    client = make_client(eval_key=EVAL_KEY)
+    with db.begin() as session:
+        for number in range(EVALUATION_PER_DAY):
+            request = ChatRequest(request_id=str(number), address=EVALUATION)
+            request.created_at = request.finished_at = func.greatest(
+                TODAY, func.now() - timedelta(minutes=2)
+            )
+            session.add(request)
+    assert write(client, EVAL).json()["detail"]["code"] == "too_many_messages"
+    assert write(client).status_code == 200
+
+
+@pytest.mark.parametrize("limit", ["daily_budget_usd", "daily_ai_calls"])
+def test_the_budget_also_stops_the_evaluation(make_client, limit):
+    client = make_client(eval_key=EVAL_KEY, **{limit: 0})
+    assert write(client, EVAL).json()["detail"]["code"] == "daily_limit"
+    assert client.ai.tool_uses == []
+
+
+@pytest.mark.parametrize(
+    ("right", "sent"),
+    [
+        (EVAL_KEY, "wrong"),
+        (EVAL_KEY, ""),
+        (EVAL_KEY, "ключ".encode()),
+        ("", ""),  # Without a key in the settings nobody gets in, also not with an empty one.
+        ("", EVAL_KEY),
+    ],
+)
+def test_wrong_eval_key(db, make_client, right, sent):
+    client = make_client(eval_key=right)
+    refused = write(client, HOME | {"X-Eval-Key": sent})
+    assert (refused.status_code, refused.json()) == (401, {"detail": {"code": "wrong_eval_key"}})
+    assert [count(db, t) for t in (Conversation, ChatRequest, Message)] == [0, 0, 0]
+    assert client.ai.tool_uses == []
+
+
+def test_eval_key_opens_nothing_else_and_is_never_logged(make_client, capsys):
+    client = make_client(eval_key=EVAL_KEY)
+    write(client, EVAL)
+    write(client, HOME | {"X-Eval-Key": EVAL_KEY + "x"})
+    for headers in (EVAL, {"Authorization": f"Bearer {EVAL_KEY}"}):
+        assert client.http.get("/api/admin/conversations", headers=headers).status_code == 401
+    output = capsys.readouterr().out
+    assert "wrong_eval_key" in output
+    assert EVAL_KEY not in output
+
+
+def test_short_eval_key_is_refused_without_showing_it():
+    with pytest.raises(ValueError, match="at least 32") as error:
+        Settings(_env_file=None, database_url="postgresql://x", eval_key="too-short")
+    assert "too-short" not in str(error.value)

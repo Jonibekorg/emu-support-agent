@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # SecretStr prints as "**********", so the key cannot appear in a log by accident.
     gemini_api_key: SecretStr = SecretStr("")
 
+    # Lets our evaluation send more messages than a visitor, see limits.py. Empty: nobody can.
+    eval_key: SecretStr = SecretStr("")
+
     # The limits of the chat, see limits.py. 0 closes the chat.
     # Per visitor. Not too strict: people in one office or mobile network can share an address.
     messages_per_minute: int = Field(5, ge=0)
@@ -46,6 +49,14 @@ class Settings(BaseSettings):
             if value.startswith(prefix):
                 return "postgresql+psycopg://" + value.removeprefix(prefix)
         return value
+
+    @field_validator("eval_key")
+    @classmethod
+    def _long_eval_key(cls, value: SecretStr) -> SecretStr:
+        key = value.get_secret_value().strip()  # A pasted key often ends with a new line.
+        if key and len(key) < 32:
+            raise ValueError("EVAL_KEY needs at least 32 characters")
+        return SecretStr(key)
 
     @field_validator("frontend_origin")
     @classmethod

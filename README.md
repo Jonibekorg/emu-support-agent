@@ -86,6 +86,25 @@ The prompt injection tests need a `GEMINI_API_KEY` and a copy of the database. T
 [eval/injection_tests.py](eval/injection_tests.py) shows how to run them, and
 [eval/results/injection.md](eval/results/injection.md) has the last answers.
 
+## Evaluation key
+
+The evaluation will ask 28 messages from one computer, more than a visitor may write in a minute. With a
+secret key it gets its own limit: 10 messages per minute and 100 per day. The daily budget still counts,
+and the key opens nothing else: no admin pages, no documents, no tickets.
+
+This command makes a new key. Put it into Render as `EVAL_KEY` (Environment), and give it to the person
+who runs the evaluation in a private message, never in Git. To stop an old key, replace it in Render.
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+This command checks the key on the live website. It needs only Python and makes no AI call:
+
+```powershell
+python eval/check_key.py
+```
+
 ## Secrets
 
 Keys live only in Render and Vercel settings and in local `.env` files, which Git ignores. If you
