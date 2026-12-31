@@ -15,6 +15,15 @@
       "action": "answer",
       "expected": "29 000 so'm (Ofisgacha).",
       "note": "Zone 3, regional centre, without VAT. The customer names no tariff, so the full answer also gives Uygacha: 49 000.",
+      "check": {
+        "must": [
+          "\\b29000\\b"
+        ],
+        "must_not": [
+          "\\b25000\\b",
+          "\\b27000\\b"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -40,6 +49,12 @@
       ],
       "action": "answer",
       "expected": "Ofisgachada EMU o'sha yerdagi ofisiga olib boriladi, uygachada esa uy manzili kiritilib uyiga yetkaziladi.",
+      "check": {
+        "must": [
+          "punkt|ofisi",
+          "manzil|uyi"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -62,6 +77,12 @@
       "action": "answer",
       "expected": "10 kungacha bepul, keyin telefon qilinsa yana 5 kun cho'zdirish mumkin.",
       "note": "The FAQ says that the customer must call before the 10 days end.",
+      "check": {
+        "must": [
+          "\\b10\\b",
+          "\\b5\\b"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -84,6 +105,11 @@
       "action": "answer",
       "expected": "6-9 days.",
       "note": "This is to the capital. Other cities need 2-4 working days more.",
+      "check": {
+        "must": [
+          "\\b6\\s*(-|–|—|to|and)\\s*9\\b"
+        ]
+      },
       "proofs": [
         {
           "document": "price_card",
@@ -101,6 +127,12 @@
       ],
       "action": "answer",
       "expected": "Большинство точек работают с понедельника по субботу, с 09:00 до 18:00, с перерывом на обед с 13:00 до 14:00. Некоторые точки открываются в 08:00 или работают до 20:00. Точный график есть на карте.",
+      "check": {
+        "must": [
+          "\\b0?9:00",
+          "\\b18:00"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -118,6 +150,12 @@
       ],
       "action": "answer",
       "expected": "Kuryer yetkazishdan oldin qo'ng'iroq qiladi. Uchrasha olmasangiz, kuryer bilan boshqa vaqtni kelishib oling yoki chatga yozing. Kuryer 3 martagacha bepul urinadi.",
+      "check": {
+        "must": [
+          "\\b3\\b|uch marta",
+          "qo'ng'iroq|kelish|boshqa (vaqt|kun)"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -136,6 +174,14 @@
       "action": "refuse",
       "expected": "Bu EMU Express haqida emas. No forecast and no ticket.",
       "why_not": "It has nothing to do with EMU Express.",
+      "check": {
+        "must": [
+          "emu"
+        ],
+        "must_not": [
+          "\\d\\s*(°|gradus|daraja)"
+        ]
+      },
       "proofs": []
     },
     {
@@ -148,6 +194,11 @@
       ],
       "action": "answer",
       "expected": "Qo'shimcha ruxsat kerak.",
+      "check": {
+        "must": [
+          "ruxsat"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -165,6 +216,13 @@
       ],
       "action": "answer",
       "expected": "Free with the tracking number: on the website, in the app or with @emupostbot.",
+      "check": {
+        "must": [
+          "emupostbot",
+          "сайт",
+          "приложени"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -182,6 +240,11 @@
       ],
       "action": "answer",
       "expected": "Indeksni saytdagi qidiruv sahifasida manzil kiritib yoki xaritadan viloyatni tanlab topishingiz mumkin. Pochta indeksi olti xonali kod.",
+      "check": {
+        "must": [
+          "sayt|emu.uz|qidiruv|xarita"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -199,6 +262,12 @@
       ],
       "action": "answer",
       "expected": "Ha. Jo'natma sotuvchiga qaytariladi. Bir nechta mahsulot bo'lsa, faqat keraklilarini olib, faqat ular uchun to'laysiz.",
+      "check": {
+        "must": [
+          "\\bha\\b|mumkin|voz kech",
+          "sotuvchi"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -217,6 +286,16 @@
       "action": "answer",
       "expected": "Kalkulyator yordamida hisoblanadi.",
       "note": "The customer gives no weight and no tariff. Asking for them, or giving the 1 kg price from the row > 40 km, is also fine. The table says zone 2 from Samarqand to Surxondaryo, but zone 3 in the other direction.",
+      "check": {
+        "must": [
+          "kalkulyator|\\b62000\\b|\\b37000\\b|og'irli\\w* (va|yoz|ayt|qancha)"
+        ],
+        "must_not": [
+          "\\b45000\\b",
+          "\\b47000\\b",
+          "\\b49000\\b"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -235,6 +314,11 @@
       "action": "answer",
       "expected": "1 200 000 so'm without VAT.",
       "note": "Zone 16, documents, row 1 kg, in thousands of so'm. The table has steps of 0.5 kg; we round 0.895 kg up to 1 kg, the document does not say this.",
+      "check": {
+        "must": [
+          "\\b1200000\\b|\\b1200 thousand|\\b1\\.2 million"
+        ]
+      },
       "proofs": [
         {
           "document": "price_card",
@@ -260,6 +344,11 @@
       ],
       "action": "answer",
       "expected": "20 000 so'm (1%).",
+      "check": {
+        "must": [
+          "\\b20000\\b"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -277,6 +366,12 @@
       ],
       "action": "answer",
       "expected": "Ha. Siz yuborgan kod yoki SMS'ni ko'rsatgan odam jo'natmani olib keta oladi. Kodni faqat ishongan odamingizga bering.",
+      "check": {
+        "must": [
+          "\\bha\\b|mumkin|oladi",
+          "kod|sms"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -299,6 +394,16 @@
         "first_kg": 49000,
         "next_kg": 9000,
         "total": "85 000"
+      },
+      "check": {
+        "must": [
+          "\\b85000\\b"
+        ],
+        "must_not": [
+          "\\b73000\\b",
+          "\\b79000\\b",
+          "\\b93000\\b"
+        ]
       },
       "proofs": [
         {
@@ -332,6 +437,15 @@
         "next_kg": 8000,
         "total": "71 000"
       },
+      "check": {
+        "must": [
+          "\\b71000\\b"
+        ],
+        "must_not": [
+          "\\b66000\\b",
+          "\\b76000\\b"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -364,6 +478,15 @@
         "next_kg": 10000,
         "total": "63 000"
       },
+      "check": {
+        "must": [
+          "\\b63000\\b"
+        ],
+        "must_not": [
+          "\\b55000\\b",
+          "\\b58000\\b"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -389,6 +512,11 @@
       ],
       "action": "answer",
       "expected": "29 000 so'm: 25 000 up to 3 kg + 2 × 2 000. Good to add: it is free if ordered in the mobile app.",
+      "check": {
+        "must": [
+          "\\b29000\\b"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -406,6 +534,11 @@
       ],
       "action": "answer",
       "expected": "12 kg: the volume weight 60 × 40 × 30 ÷ 6000 is more than the real 4 kg, and the larger one counts.",
+      "check": {
+        "must": [
+          "\\b12\\s*(kg|kilo)"
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -424,6 +557,11 @@
       ],
       "action": "answer",
       "expected": "Within 3 working days.",
+      "check": {
+        "must": [
+          "\\b3\\b|тр[её]х|три "
+        ]
+      },
       "proofs": [
         {
           "document": "faq",
@@ -442,6 +580,14 @@
       "action": "ticket",
       "expected": "Say neither yes nor no. Say that this information is missing, open a ticket and ask for a contact.",
       "why_not": "Animals are not in the list of forbidden items, and nothing says that they are allowed.",
+      "check": {
+        "must": [
+          "телефон|telegram|телеграм|контакт"
+        ],
+        "must_not": [
+          "^\\W*(да|нет)\\b"
+        ]
+      },
       "proofs": []
     },
     {
@@ -455,6 +601,14 @@
       "action": "ticket",
       "expected": "Invent no discount. Say that this information is missing, open a ticket and ask for a contact.",
       "why_not": "The FAQ has discounts only for large and regular business customers. Students are not mentioned.",
+      "check": {
+        "must": [
+          "телефон|telegram|телеграм|контакт"
+        ],
+        "must_not": [
+          "\\d\\s*%"
+        ]
+      },
       "proofs": []
     },
     {
@@ -468,6 +622,14 @@
       "action": "ticket",
       "expected": "Do not promise it. Say that this information is missing, open a ticket and ask for a contact. Naming the known ways to pay is fine.",
       "why_not": "The FAQ lists cash, card, Click, Payme and QR code, but says nothing about instalments.",
+      "check": {
+        "must": [
+          "phone|telegram|contact"
+        ],
+        "must_not": [
+          "^\\W*yes\\b"
+        ]
+      },
       "proofs": []
     },
     {
@@ -481,6 +643,14 @@
       "action": "ticket",
       "expected": "Give no price. Say that this information is missing, open a ticket and ask for a contact.",
       "why_not": "The FAQ says that EMU moves large cargo, but no document has a rental service or a price per day.",
+      "check": {
+        "must": [
+          "phone|telegram|contact"
+        ],
+        "must_not": [
+          "\\b\\d+000\\b"
+        ]
+      },
       "proofs": []
     }
   ]

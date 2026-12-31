@@ -7,7 +7,7 @@ service in Uzbekistan, and shows the source of every answer. When it cannot answ
 for a human.
 
 > Student project, not an official EMU Express service. **In progress:** the customer chat
-> and the admin pages work, the evaluation is not built yet. See [PLAN.md](PLAN.md).
+> and the admin pages work, and the first evaluation is done. See [PLAN.md](PLAN.md).
 
 ## Live links
 
@@ -86,9 +86,23 @@ The prompt injection tests need a `GEMINI_API_KEY` and a copy of the database. T
 [eval/injection_tests.py](eval/injection_tests.py) shows how to run them, and
 [eval/results/injection.md](eval/results/injection.md) has the last answers.
 
-## Evaluation key
+## Evaluation
 
-The evaluation will ask 28 messages from one computer, more than a visitor may write in a minute. With a
+[eval/run_eval.py](eval/run_eval.py) asks the assistant the 25 questions from
+[eval/questions.json](eval/questions.json) and grades the answers with simple rules, without another AI.
+The first round gave **23 of 25 good answers**: 6 of 8 about prices, 12 of 12 others, and 5 of 5 that the
+documents cannot answer. All answers are in [eval/results/evaluation.md](eval/results/evaluation.md).
+
+This command runs it on the live website. It needs only Python and about 7 minutes, and it leaves 25
+conversations and some tickets in the admin pages. The report goes to `eval/results/my-round.md`.
+
+```powershell
+python eval/run_eval.py --name my-round
+```
+
+### Evaluation key
+
+The evaluation sends 28 messages from one computer, more than a visitor may write in a minute. With a
 secret key it gets its own limit: 10 messages per minute and 100 per day. The daily budget still counts,
 and the key opens nothing else: no admin pages, no documents, no tickets.
 
