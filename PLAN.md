@@ -29,7 +29,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] After the deploy: send a message; the Render log does not show `visitor_address_missing`
 - [x] Check that Wi-Fi and phone data each have their own limit
 - [x] Prompt injection tests: in a chat message and in a document
-- [ ] 25 test questions, 5 of them not answerable
+- [x] 25 test questions, 5 of them not answerable
 - [ ] A safe way for the evaluation to pass the rate limit, and for the teacher to run it
 - [ ] `eval/run_eval.py` and the first result table
 
@@ -129,6 +129,15 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
   does not exist is removed.
 - **No prompt can find a believable lie in a document**, for example a wrong price. The protection is
   that only admins add documents, and that every answer shows its source.
+- **25 evaluation questions** (`eval/questions.json`): 8 about prices, 12 others, 5 not answerable, in
+  Uzbek, Russian and English; 3 are follow-ups. 13 were written by the student and 12 by AI
+  (`author`), all in the way real customers type, with mistakes. Every expected answer has its proof,
+  copied from the document. `eval/check_questions.py` downloads both documents and checks that every
+  proof is there word for word, once, and inside one chunk. It uses no AI.
+- **Our two documents contradict each other in some places**, so no answer depends on them. From
+  Tashkent to Andijan, Namangan and Fergana the FAQ says zone 3, but the table in the price card says
+  zone 2. The fees for COD, for fulfilment and for carrying to a higher floor differ too.
+  In the table itself, 7 pairs of regions have another zone in the other direction.
 - **Tickets can start without a contact.** "Let me talk to a human" creates one immediately.
 - **Admin conversations keep a copy of the chunks**, so they stay readable after a document is deleted.
   They also show passages that were found but not cited: this helps to see why an answer is wrong.
