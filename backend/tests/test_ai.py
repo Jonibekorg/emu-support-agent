@@ -7,7 +7,8 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from app.ai import BATCH_SIZE, AiError, GeminiClient
+from app import ai
+from app.ai import BATCH_SIZE, AiBusyError, AiError, GeminiClient, Tool
 from app.db.models import EMBEDDING_SIZE
 from app.logs import logger
 
@@ -143,3 +144,119 @@ def test_customer_does_not_wait_long_for_a_busy_ai():
     with pytest.raises(AiError, match="busy"):
         google.client().embed_question("Narxi qancha?")
     assert google.waits == []
+
+
+TOOL = Tool("search_documents", "Finds passages", {"type": "object"})
+CALL = {"functionCall": {"name": "search_documents", "args": {"query": "narx"}, "id": "call_7"}}
+
+
+def stream(*events) -> httpx2.Response:
+    """What Google sends: every event has some parts and the token count until now."""
+    lines = []
+    for number, (parts, finish) in enumerate(events, 1):
+        candidate = {"content": {"parts": parts}, "finishReason": finish}
+        usage = {"promptTokenCount": 1000, "candidatesTokenCount": 10 * number}
+        lines.append(f"data: {json.dumps({'candidates': [candidate], 'usageMetadata': usage})}")
+    return httpx2.Response(200, text="\r\n\r\n".join(lines) + "\r\n\r\n")
+
+
+def test_chat_gives_the_text_in_pieces_and_hides_thoughts():
+    google = FakeGoogle(
+        stream(
+            ([{"text": "Let me think", "thought": True}, {"text": "22 "}], None),
+            ([{"text": "000"}], "STOP"),
+        )
+    )
+    chat = google.client().start_chat("Rules", [TOOL], "Narxi?")
+    assert list(chat.stream("must")) == ["22 ", "000"]
+    assert chat.tool_calls == []
+    # The last count, not the sum: 1000 x $0.30 and 20 x $2.50 per million.
+    assert (chat.usage.input_tokens, chat.usage.output_tokens) == (1000, 20)
+    assert chat.usage.cost_usd == Decimal("0.00035")
+    body = json.loads(google.requests[0].content)
+    assert body["toolConfig"]["functionCallingConfig"]["mode"] == "ANY"
+    assert body["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "medium"}
+    assert KEY not in str(google.requests[0].url)
+
+
+def test_tool_call_goes_back_unchanged_with_its_result():
+    call = CALL | {"thoughtSignature": "abc"}
+    google = FakeGoogle(
+        stream(([call], None), ([{"text": ""}], "STOP")), stream(([{"text": "Ok"}], "STOP"))
+    )
+    chat = google.client().start_chat("Rules", [TOOL], "Narxi?")
+    assert list(chat.stream("must")) == []
+    [tool_call] = chat.tool_calls
+    assert (tool_call.name, tool_call.args) == ("search_documents", {"query": "narx"})
+    chat.add_tool_results([{"passages": []}])
+    assert list(chat.stream("never")) == ["Ok"]
+    question, model, result = json.loads(google.requests[1].content)["contents"]
+    assert model == {"role": "model", "parts": [call, {"text": ""}]}
+    answer = {"name": "search_documents", "id": "call_7", "response": {"passages": []}}
+    assert result == {"role": "user", "parts": [{"functionResponse": answer}]}
+
+
+def test_busy_chat_is_tried_again_only_before_the_answer_starts():
+    google = FakeGoogle(rate_limit(delay="2s"), stream(([{"text": "Ok"}], "STOP")))
+    assert list(google.client().start_chat("", [TOOL], "Hi").stream("may")) == ["Ok"]
+    assert google.waits[0] >= 1
+
+    google = FakeGoogle(rate_limit(delay="34s"))
+    with pytest.raises(AiBusyError):
+        list(google.client().start_chat("", [TOOL], "Hi").stream("may"))
+    assert google.waits == []
+
+
+class BrokenStream(httpx2.SyncByteStream):
+    def __iter__(self):
+        yield b'data: {"candidates": [{"content": {"parts": [{"text": "22 "}]}}]}\n\n'
+        raise httpx2.ReadError("gone")
+
+
+def test_stream_that_ends_too_early_is_busy_not_complete():
+    google = FakeGoogle(stream(([{"text": "22 "}], None)))
+    with pytest.raises(AiBusyError, match="middle"):
+        list(google.client().start_chat("", [TOOL], "Hi").stream("may"))
+
+
+def test_very_slow_stream_is_stopped(monkeypatch):
+    monkeypatch.setattr(ai, "CHAT_MAX_SECONDS", -1)
+    chat = FakeGoogle(stream(([{"text": "22"}], "STOP"))).client().start_chat("", [TOOL], "Hi")
+    with pytest.raises(AiBusyError, match="slow"):
+        list(chat.stream("may"))
+    assert chat.usage.cost_usd > 0
+
+
+def test_customer_gets_fewer_tries_than_an_upload():
+    google = FakeGoogle(*[httpx2.ReadTimeout("slow")] * 9)
+    with pytest.raises(AiBusyError):
+        list(google.client().start_chat("", [TOOL], "Hi").stream("may"))
+    assert len(google.requests) == 2
+    assert google.requests[0].extensions["timeout"]["read"] == 20
+
+
+def test_connection_that_breaks_halfway_still_has_a_cost():
+    google = FakeGoogle(httpx2.Response(200, stream=BrokenStream()))
+    chat = google.client().start_chat("Rules", [TOOL], "Narxi?")
+    pieces = chat.stream("may")
+    assert next(pieces) == "22 "
+    with pytest.raises(AiBusyError, match="broke"):
+        next(pieces)
+    assert len(google.requests) == 1
+    assert chat.usage.cost_usd > 0
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        stream(([{"text": "22 0"}], "MAX_TOKENS")),
+        stream(([], "SAFETY")),
+        httpx2.Response(200, text="data: not json\n\n"),
+        httpx2.Response(200, text=""),
+    ],
+    ids=["cut", "blocked", "no json", "empty"],
+)
+def test_incomplete_chat_answer_is_an_error(answer):
+    chat = FakeGoogle(answer).client().start_chat("", [TOOL], "Hi")
+    with pytest.raises(AiError):
+        list(chat.stream("may"))

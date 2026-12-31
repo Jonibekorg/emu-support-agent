@@ -16,7 +16,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] Embeddings, saved with the chunks; same document twice makes no duplicates
 - [x] Pick one language version per page, so copies in uz/ru/en do not fill the top 5
 - [x] Search: top 5 chunks. Test Uzbek and Russian questions early
-- [ ] `POST /api/chat`: streaming, tools `search_documents` and `create_ticket`
+- [x] `POST /api/chat`: streaming, tools `search_documents` and `create_ticket`
 - [ ] Citations checked by code, with the exact passage
 - [ ] Conversation memory for follow-up questions
 - [ ] Customer chat page, works on a phone
@@ -24,7 +24,9 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 ## Friday: admin, safety, evaluation
 - [ ] Admin login with hashed passwords
 - [ ] Admin pages: documents, conversations, tickets, usage
-- [ ] Rate limit per IP (check how Render passes the real address) and hard daily budget
+- [x] Rate limit per IP and hard daily budget (done early, so the chat never goes online without them)
+- [ ] After the deploy: send a message; the Render log must not show `visitor_address_missing`. Then
+      check that Wi-Fi and phone data each have their own limit
 - [ ] Prompt injection tests: in a chat message and in a document
 - [ ] 25 test questions, 5 of them not answerable
 - [ ] A safe way for the evaluation to pass the rate limit, and for the teacher to run it
@@ -40,6 +42,15 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 ## Decisions
 - **Gemini free tier, if the teacher agrees.** Model code stays in one file, so OpenAI can replace it.
   Check the real daily limit in AI Studio before the final choice.
+- **Chat model: `gemini-3.5-flash-lite`, with "medium" thinking in every call.** Without thinking it
+  made mistakes when it added up prices. The free tier allows 15 calls per minute and 500 per day; one
+  question needs 2 to 4, so about 4 to 7 questions fit into a minute.
+- **At most 4 model calls and 2 searches per message.** The first call must use a tool, so the model
+  cannot answer from memory. The last call must be the answer, so the loop always ends.
+- **Our code chooses the answer language.** With only a prompt, Russian questions got Uzbek answers.
+- **A customer never waits long.** Google once needed 2 minutes for one answer, so a call may take 30
+  seconds and we start no new call after 45. Then the customer sees "busy, try again".
+- **One open ticket per conversation**, and it keeps only a contact that the customer really wrote.
 - **Embedding model: `gemini-embedding-2`.** It has a free tier, reports real token counts (our test
   of `gemini-embedding-001` returned none) and has no shutdown date.
 - **Same document = same clean text.** We hash the text, not the file or the address, because the HTML
@@ -50,6 +61,17 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
   copies. The rule works for sites that name a main version (`hreflang="x-default"`), as emu.uz does.
   A new version of a saved page is refused until the old one is deleted, so old and new prices never
   mix.
+- **Limits: 5 messages per minute and 50 per day for one address; $1 and 450 AI calls per day for
+  all.** In a small test a message cost $0.001 to $0.006 and 2 calls, so the calls run out first, after
+  roughly 100 to 200 messages. All four numbers can be changed in Render without new code.
+- **The budget is hard.** Before an answer starts, we reserve the most it can cost ($0.13 and 4 calls).
+  So many messages in the same moment cannot break it. Document uploads count too, but nothing stops
+  them yet; that comes with the admin pages.
+- **The budget day starts at midnight in California**, like Google's free limit.
+- **The visitor's address comes from `CF-Connecting-IP`.** Cloudflare, in front of Render, refuses
+  requests that fake it (tested: 403). `X-Forwarded-For` can be faked. The browser must call Render
+  directly: through Vercel, all customers would share one address. We delete addresses after 2 days,
+  when the next message comes, and never log them.
 - **Cost is an estimate.** We log real tokens at the paid list price; $0 would make the budget untestable.
 - **No LangChain.** The agent loop is our own code, so every step can be explained.
 - **Exact vector search, no index.** Our collection is small; an index is faster but can miss results.
