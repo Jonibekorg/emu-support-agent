@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Conversation, Conversations } from "@/components/conversations";
 import { Documents } from "@/components/documents";
 import { ServerStatus, useServerStatus } from "@/components/server-status";
+import { Tickets } from "@/components/tickets";
+import { Usage } from "@/components/usage";
 import { currentAdmin, errorText, logIn, logOut } from "@/lib/admin";
 
 /** checking: we do not know yet if the saved login is still good. */
@@ -159,7 +162,57 @@ function LoggedIn({ email, onLogout }: { email: string; onLogout: () => void }) 
           </p>
         )}
       </section>
-      <Documents onLoggedOut={onLogout} />
+      <Pages onLoggedOut={onLogout} />
     </>
   );
+}
+
+const PAGES = [
+  { name: "documents", label: "Documents" },
+  { name: "conversations", label: "Conversations" },
+  { name: "tickets", label: "Tickets" },
+  { name: "usage", label: "Usage" },
+];
+
+/**
+ * The open page is in the address after the #, for example /admin#conversations/<id>. So a reload
+ * and the back button work, and after a logout nothing of the customers stays in the page.
+ */
+function Pages({ onLoggedOut }: { onLoggedOut: () => void }) {
+  const [hashPage, id] = useSyncExternalStore(watchHash, readHash, () => "").split("/");
+  const page = PAGES.some((one) => one.name === hashPage) ? hashPage : "documents";
+  return (
+    <>
+      <nav aria-label="Admin pages" className="flex flex-wrap gap-x-4 text-sm sm:text-base">
+        {PAGES.map((one) => (
+          <a
+            key={one.name}
+            href={`#${one.name}`}
+            aria-current={page === one.name ? "page" : undefined}
+            className="inline-flex min-h-11 items-center border-b-2 border-transparent text-link aria-[current=page]:border-link aria-[current=page]:font-semibold"
+          >
+            {one.label}
+          </a>
+        ))}
+      </nav>
+      {page === "documents" && <Documents onLoggedOut={onLoggedOut} />}
+      {page === "conversations" &&
+        (id ? (
+          <Conversation key={id} id={id} onLoggedOut={onLoggedOut} />
+        ) : (
+          <Conversations onLoggedOut={onLoggedOut} />
+        ))}
+      {page === "tickets" && <Tickets onLoggedOut={onLoggedOut} />}
+      {page === "usage" && <Usage onLoggedOut={onLoggedOut} />}
+    </>
+  );
+}
+
+function watchHash(onChange: () => void): () => void {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+function readHash(): string {
+  return window.location.hash.slice(1);
 }

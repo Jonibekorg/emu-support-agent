@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models import Conversation, Message, Ticket
@@ -42,6 +42,12 @@ def open_ticket(
         session.refresh(ticket)
         session.expunge(ticket)
         return ticket
+
+
+def close_ticket(session: Session, ticket_id: int) -> bool:
+    """False if there is no such ticket. The next problem in this chat opens a new ticket."""
+    command = update(Ticket).where(Ticket.id == ticket_id).values(status="closed")
+    return session.scalar(command.returning(Ticket.id)) is not None
 
 
 def _simple(text: str) -> str:

@@ -1,5 +1,5 @@
 import { stopAfter } from "./abort";
-import type { ChatEvent, Problem } from "./chat";
+import { readProblem, type ChatEvent, type Problem } from "./chat";
 import { readEvents } from "./sse";
 
 export const API_URL = (
@@ -52,14 +52,4 @@ export async function* sendMessage(
   for await (const event of readEvents(response.body)) {
     yield event as ChatEvent;
   }
-}
-
-export async function readProblem(response: Response): Promise<Problem> {
-  if (response.status === 404) return { code: "conversation_lost" };
-  // Only our own refusals have a code. Others can be a text, a list or not JSON at all.
-  const body = await response.json().catch(() => null);
-  const code = body?.detail?.code;
-  if (typeof code !== "string") return { code: "unavailable" };
-  const { retry_after_s: retryAfterSeconds, message } = body.detail;
-  return { code, retryAfterSeconds, message };
 }

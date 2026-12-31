@@ -7,7 +7,7 @@ service in Uzbekistan, and shows the source of every answer. When it cannot answ
 for a human.
 
 > Student project, not an official EMU Express service. **In progress:** the customer chat
-> and the admin page for documents work, the other admin pages and the evaluation are not built yet. See [PLAN.md](PLAN.md).
+> and the admin pages work, the evaluation is not built yet. See [PLAN.md](PLAN.md).
 
 ## Live links
 
@@ -65,7 +65,8 @@ cd backend
 ```
 
 For the live database add `--online` and paste the Neon connection string when it asks. Then log in at
-`/admin`, where you can add and delete the documents that the chat answers from.
+`/admin`, where you can add and delete the documents that the chat answers from, read the
+conversations, close tickets and see what the AI costs.
 
 ## Tests
 

@@ -24,10 +24,10 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 ## Friday: admin, safety, evaluation
 - [x] Admin login with hashed passwords
 - [x] Admin page: documents (add a file, a web page or a text; list; delete)
-- [ ] Admin pages: conversations, tickets, usage
+- [x] Admin pages: conversations, tickets, usage
 - [x] Rate limit per IP and hard daily budget (done early, so the chat never goes online without them)
-- [ ] After the deploy: send a message; the Render log must not show `visitor_address_missing`. Then
-      check that Wi-Fi and phone data each have their own limit
+- [x] After the deploy: send a message; the Render log does not show `visitor_address_missing`
+- [ ] Check that Wi-Fi and phone data each have their own limit
 - [ ] Prompt injection tests: in a chat message and in a document
 - [ ] 25 test questions, 5 of them not answerable
 - [ ] A safe way for the evaluation to pass the rate limit, and for the teacher to run it
@@ -120,3 +120,9 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
   the server stops in the middle, the document is shown as failed after 10 minutes.
 - **Tickets can start without a contact.** "Let me talk to a human" creates one immediately.
 - **Admin conversations keep a copy of the chunks**, so they stay readable after a document is deleted.
+  They also show passages that were found but not cited: this helps to see why an answer is wrong.
+- **A closed ticket stays closed.** If we could open it again, one conversation could have two open
+  tickets. A customer who needs help again gets a new one.
+- **The usage page and the budget use the same code to count the cost and calls of today.** Its days
+  also start at midnight in California. The chat can still say "busy" for a moment while the page says
+  "open", because the page does not count the money reserved for answers that are still running.
