@@ -36,7 +36,7 @@ def pdf_to_text(data: bytes) -> str:
 def file_to_text(data: bytes) -> str:
     check_size(data)
     if b"\x00" in data:
-        raise DocumentError("This is not a text file.")
+        raise DocumentError("This is not a PDF or a text file. Save a Word document as PDF first.")
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as error:

@@ -17,7 +17,8 @@ export type ChatEvent =
   | { name: "done"; data: object }
   | { name: "error"; data: { code: string } };
 
-export type Problem = { code: string; retryAfterSeconds?: number };
+/** message: only for admins, written by the backend. */
+export type Problem = { code: string; retryAfterSeconds?: number; message?: string };
 
 export type Exchange = {
   id: number;
@@ -77,8 +78,12 @@ export function splitCitations(text: string): (string | number)[] {
     .map((part) => (/^\[\d+\]$/.test(part) ? Number(part.slice(1, -1)) : part));
 }
 
-export function problemText({ code, retryAfterSeconds }: Problem): string {
+export function problemText({ code, retryAfterSeconds, message }: Problem): string {
   switch (code) {
+    case "bad_document":
+      return message ?? "This document cannot be used.";
+    case "document_not_found":
+      return "This document is already deleted.";
     case "too_many_messages":
       return `You have sent a lot of messages. Please try again ${waitText(retryAfterSeconds)}.`;
     case "daily_limit":

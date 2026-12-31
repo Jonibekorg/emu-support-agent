@@ -82,13 +82,27 @@ def admit(session: Session, settings: Settings, address: str, request_id: str) -
 
     It runs in the transaction that saves the message, so both are saved or none.
     """
-    # One at a time. Otherwise ten messages in the same moment would all see the last free place.
-    session.execute(select(func.pg_advisory_xact_lock(LOCK)))
+    _wait_for_turn(session)
     session.execute(delete(ChatRequest).where(ChatRequest.created_at < func.now() - KEEP_ADDRESSES))
     _check_visitor(session, settings, address)
     _check_budget(session, settings)
     session.add(ChatRequest(request_id=request_id, address=address))
     session.flush()
+
+
+def reserve_upload(session: Session, settings: Settings, request_id: str) -> None:
+    """Lets one document of an admin in, or raises LimitError. Call finish() when it is over.
+
+    It reserves the same as a message. That is enough: 300 passages cost about $0.06 at most.
+    """
+    _wait_for_turn(session)
+    _check_budget(session, settings)
+    session.add(ChatRequest(request_id=request_id, address="admin upload"))
+
+
+def _wait_for_turn(session: Session) -> None:
+    """One at a time. Otherwise ten messages in the same moment would all see the last place."""
+    session.execute(select(func.pg_advisory_xact_lock(LOCK)))
 
 
 def finish(session_factory: sessionmaker[Session], request_id: str) -> None:

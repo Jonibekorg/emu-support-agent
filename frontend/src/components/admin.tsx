@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Documents } from "@/components/documents";
 import { ServerStatus, useServerStatus } from "@/components/server-status";
-import { AdminError, currentAdmin, logIn, logOut } from "@/lib/admin";
-import { problemText } from "@/lib/chat";
+import { currentAdmin, errorText, logIn, logOut } from "@/lib/admin";
 
 /** checking: we do not know yet if the saved login is still good. */
 type Login = { state: "checking" | "out" | "failed" } | { state: "in"; email: string };
@@ -16,6 +16,7 @@ export function Admin() {
   const server = useServerStatus();
   const [login, setLogin] = useState<Login>({ state: "checking" });
   const ready = server.status === "ready";
+  const showLogin = useCallback(() => setLogin({ state: "out" }), []);
 
   useEffect(() => {
     if (!ready || login.state !== "checking") return;
@@ -34,14 +35,16 @@ export function Admin() {
   }, [ready, login.state]);
 
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col gap-5 px-4 py-8">
+    <main
+      className={`mx-auto flex w-full flex-1 flex-col gap-5 px-4 py-8 ${login.state === "in" ? "max-w-2xl" : "max-w-sm"}`}
+    >
       <header>
         <h1 className="text-xl font-semibold">Admin</h1>
         <p className="text-sm text-muted">EMU Express support assistant (student project)</p>
         <ServerStatus {...server} />
       </header>
       {login.state === "in" ? (
-        <LoggedIn email={login.email} onLogout={() => setLogin({ state: "out" })} />
+        <LoggedIn email={login.email} onLogout={showLogin} />
       ) : login.state === "out" ? (
         <LoginForm onLogin={(email) => setLogin({ state: "in", email })} />
       ) : login.state === "failed" ? (
@@ -139,26 +142,24 @@ function LoggedIn({ email, onLogout }: { email: string; onLogout: () => void }) 
   }
 
   return (
-    <section className="flex flex-col items-start gap-4">
-      <p className="wrap-anywhere">
-        You are logged in as <strong>{email}</strong>.
-      </p>
-      <p className="text-muted">
-        The pages for documents, conversations, tickets and usage come next.
-      </p>
-      {error && <p role="alert">You are still logged in. {error}</p>}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void leave()}
-        className="min-h-11 cursor-pointer rounded-xl border border-control px-5 font-medium disabled:opacity-50"
-      >
-        Log out
-      </button>
-    </section>
+    <>
+      <section className="flex flex-wrap items-center justify-between gap-x-4 border-y border-line py-1 text-sm">
+        <p className="wrap-anywhere">{email}</p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void leave()}
+          className="min-h-11 cursor-pointer font-medium underline disabled:opacity-50"
+        >
+          Log out
+        </button>
+        {error && (
+          <p role="alert" className="w-full">
+            You are still logged in. {error}
+          </p>
+        )}
+      </section>
+      <Documents onLoggedOut={onLogout} />
+    </>
   );
-}
-
-function errorText(error: unknown): string {
-  return problemText(error instanceof AdminError ? error.problem : { code: "unavailable" });
 }

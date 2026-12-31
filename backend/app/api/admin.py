@@ -4,6 +4,8 @@
   GET    /api/admin/me      -> {"email"}
   POST   /api/admin/logout  -> 204
 
+The documents have their own file, documents.py.
+
 Every request except the login needs the header "Authorization: Bearer <token>".
 Errors look like in the chat: {"detail": {"code"}}
   401 "wrong_login"        the email or the password is wrong; we do not say which one
@@ -18,6 +20,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, SecretStr
 
 from app import auth
+from app.api import documents
 from app.limits import client_address
 from app.logs import logger
 
@@ -83,3 +86,6 @@ def me(email: Annotated[str, Depends(require_admin)]) -> dict[str, str]:
 def logout(request: Request, credentials: Credentials) -> None:
     with request.app.state.session_factory.begin() as session:
         auth.log_out(session, credentials.credentials)
+
+
+router.include_router(documents.router)

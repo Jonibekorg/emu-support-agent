@@ -1,9 +1,10 @@
 """Saves a document: splits the text, embeds the chunks and stores everything."""
 
 import hashlib
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -21,18 +22,40 @@ MAX_CHUNKS = 300
 STUCK_AFTER = timedelta(minutes=10)
 
 
+@dataclass
+class SaveJob:
+    """The slow part of a save. Only the owner of the job may write the result."""
+
+    document_id: int
+    started_at: datetime
+    name: str
+    chunks: list[str]
+
+
+def is_stuck() -> ColumnElement[bool]:
+    return (Document.status == "processing") & (Document.created_at < func.now() - STUCK_AFTER)
+
+
 def save_document(
+    session_factory: sessionmaker[Session], ai: GeminiClient, *, request_id: str, **values
+) -> Document:
+    """Both parts together. Look at the status: "failed" comes with a message in `error`."""
+    document, job = start_save(session_factory, **values)
+    if job:
+        run_save(session_factory, ai, job, request_id=request_id)
+    return _find(session_factory, document.content_hash)
+
+
+def start_save(
     session_factory: sessionmaker[Session],
-    ai: GeminiClient,
     *,
     text: str,
     name: str,
     source_type: str,
     source_url: str | None = None,
     page_key: str | None = None,
-    request_id: str,
-) -> Document:
-    """Returns the document. Look at its status: "failed" comes with a message in `error`.
+) -> tuple[Document, SaveJob | None]:
+    """The fast part. Without a job there is nothing left to do.
 
     The same text again returns the document we already have, and costs nothing.
     Another version of a page we already have (a translation or an update) is refused.
@@ -54,24 +77,30 @@ def save_document(
         source_url=source_url,
         page_key=page_key,
     )
-    if claim:
-        document_id, started_at = claim
-        try:
-            # No database transaction is open here, because the AI can take minutes to answer.
-            vectors = []
-            for batch in ai.embed_document(name, chunks):
-                log_embedding(session_factory, request_id, batch)
-                vectors += batch.vectors
-            _finish(session_factory, document_id, started_at, chunks, vectors)
-        except Exception as error:
-            known = isinstance(error, AiError)
-            message = str(error) if known else "The document could not be saved. Try again."
-            _fail(session_factory, document_id, started_at, message)
-            fields = {"request_id": request_id, "document_id": document_id, "reason": message}
-            logger.error("document_failed", extra={"fields": fields})
-            if not known:
-                raise  # A bug or a database problem: do not hide it.
+    return _find(session_factory, content_hash), SaveJob(*claim, name, chunks) if claim else None
 
+
+def run_save(
+    session_factory: sessionmaker[Session], ai: GeminiClient, job: SaveJob, *, request_id: str
+) -> None:
+    """The slow part: the AI can take minutes to answer, so no database transaction is open."""
+    try:
+        vectors = []
+        for batch in ai.embed_document(job.name, job.chunks):
+            log_embedding(session_factory, request_id, batch)
+            vectors += batch.vectors
+        _finish(session_factory, job, vectors)
+    except Exception as error:
+        known = isinstance(error, AiError)
+        message = str(error) if known else "The document could not be saved. Try again."
+        _fail(session_factory, job, message)
+        fields = {"request_id": request_id, "document_id": job.document_id, "reason": message}
+        logger.error("document_failed", extra={"fields": fields})
+        if not known:
+            raise  # A bug or a database problem: do not hide it.
+
+
+def _find(session_factory: sessionmaker[Session], content_hash: str) -> Document:
     with session_factory() as session:
         document = session.scalar(select(Document).filter_by(content_hash=content_hash))
     if document is None:
@@ -86,8 +115,7 @@ def _claim(session_factory: sessionmaker[Session], **values) -> tuple[int, datet
     Raises DocumentError if another version of the same page is saved or being saved.
     """
     values |= {"status": "processing", "error": None, "created_at": func.now()}
-    is_stuck = (Document.status == "processing") & (Document.created_at < func.now() - STUCK_AFTER)
-    may_try_again = or_(Document.status == "failed", is_stuck)
+    may_try_again = or_(Document.status == "failed", is_stuck())
     command = (
         insert(Document)
         .values(values)
@@ -127,37 +155,31 @@ def _claim(session_factory: sessionmaker[Session], **values) -> tuple[int, datet
 
 
 def _finish(
-    session_factory: sessionmaker[Session],
-    document_id: int,
-    started_at: datetime,
-    chunks: list[str],
-    vectors: list[list[float]],
+    session_factory: sessionmaker[Session], job: SaveJob, vectors: list[list[float]]
 ) -> None:
     """All chunks and the status "ready" are saved together, or nothing is."""
     with session_factory.begin() as session:
-        if not _set_status(session, document_id, started_at, status="ready"):
+        if not _set_status(session, job, status="ready"):
             return  # Deleted, or a newer attempt took over: its result counts, not ours.
         session.add_all(
-            Chunk(document_id=document_id, position=position, content=content, embedding=vector)
-            for position, (content, vector) in enumerate(zip(chunks, vectors, strict=True))
+            Chunk(document_id=job.document_id, position=position, content=content, embedding=vector)
+            for position, (content, vector) in enumerate(zip(job.chunks, vectors, strict=True))
         )
 
 
-def _fail(
-    session_factory: sessionmaker[Session], document_id: int, started_at: datetime, message: str
-) -> None:
+def _fail(session_factory: sessionmaker[Session], job: SaveJob, message: str) -> None:
     with session_factory.begin() as session:
-        _set_status(session, document_id, started_at, status="failed", error=message)
+        _set_status(session, job, status="failed", error=message)
 
 
-def _set_status(session: Session, document_id: int, started_at: datetime, **values) -> bool:
-    """Changes the document only if it still belongs to the attempt that began at started_at."""
+def _set_status(session: Session, job: SaveJob, **values) -> bool:
+    """Changes the document only if it still belongs to the attempt of this job."""
     command = (
         update(Document)
         .where(
-            Document.id == document_id,
+            Document.id == job.document_id,
             Document.status == "processing",
-            Document.created_at == started_at,
+            Document.created_at == job.started_at,
         )
         .values(values)
         .returning(Document.id)
