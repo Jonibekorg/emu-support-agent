@@ -4,6 +4,7 @@ Everything is counted in Postgres, so a restart of the server does not reset it.
 """
 
 import ipaddress
+import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
@@ -42,6 +43,12 @@ MAX_MESSAGE_USD = (
 MAX_ANSWER_TIME = timedelta(minutes=5)
 # Addresses are personal data, so we keep them only as long as the limits need them.
 KEEP_ADDRESSES = timedelta(days=2)
+# Our evaluation asks many questions from one computer. With the secret key it has its own limit
+# instead of the visitor's. The budget for all still counts, so a stolen key cannot cost more.
+# One round has 28 messages.
+EVALUATION = "evaluation"  # Saved instead of an address.
+EVALUATION_PER_MINUTE = 10
+EVALUATION_PER_DAY = 100
 # Any number above 2^31: save.py locks pages with smaller ones, so the two never meet.
 LOCK = 10_000_000_000
 
@@ -99,6 +106,13 @@ def client_address(request: Request) -> str:
     return str(address)
 
 
+def is_eval_key(settings: Settings, key: str) -> bool:
+    right = settings.eval_key.get_secret_value()
+    # compare_digest takes equally long for every wrong key, so the time gives no hint. As bytes,
+    # because it refuses text with special characters.
+    return bool(right) and secrets.compare_digest(right.encode(), key.encode())
+
+
 def admit(session: Session, settings: Settings, address: str, request_id: str) -> None:
     """Lets one message in, or raises LimitError.
 
@@ -144,9 +158,12 @@ def finish(session_factory: sessionmaker[Session], request_id: str) -> None:
 
 def _check_visitor(session: Session, settings: Settings, address: str) -> None:
     minute = timedelta(minutes=1)
+    per_minute, per_day = settings.messages_per_minute, settings.messages_per_day
+    if address == EVALUATION:
+        per_minute, per_day = EVALUATION_PER_MINUTE, EVALUATION_PER_DAY
     for limit, start, length in (
-        (settings.messages_per_minute, func.now() - minute, minute),
-        (settings.messages_per_day, TODAY, None),
+        (per_minute, func.now() - minute, minute),
+        (per_day, TODAY, None),
     ):
         mine = select(ChatRequest.created_at).where(
             ChatRequest.address == address, ChatRequest.created_at >= start

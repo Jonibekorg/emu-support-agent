@@ -30,7 +30,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] Check that Wi-Fi and phone data each have their own limit
 - [x] Prompt injection tests: in a chat message and in a document
 - [x] 25 test questions, 5 of them not answerable
-- [ ] A safe way for the evaluation to pass the rate limit, and for the teacher to run it
+- [x] A safe way for the evaluation to pass the rate limit, and for the teacher to run it
 - [ ] `eval/run_eval.py` and the first result table
 
 ## Saturday: finish
@@ -138,6 +138,10 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
   Tashkent to Andijan, Namangan and Fergana the FAQ says zone 3, but the table in the price card says
   zone 2. The fees for COD, for fulfilment and for carrying to a higher floor differ too.
   In the table itself, 7 pairs of regions have another zone in the other direction.
+- **The evaluation has its own key** (`EVAL_KEY`, header `X-Eval-Key`), not an admin login: an admin can
+  also delete documents and read contacts. The key only changes the limit for one address to 10
+  messages per minute and 100 per day. The daily budget stays, so a stolen key cannot cost more. A
+  wrong key gets 401, and without `EVAL_KEY` on the server nobody can use it.
 - **Tickets can start without a contact.** "Let me talk to a human" creates one immediately.
 - **Admin conversations keep a copy of the chunks**, so they stay readable after a document is deleted.
   They also show passages that were found but not cited: this helps to see why an answer is wrong.

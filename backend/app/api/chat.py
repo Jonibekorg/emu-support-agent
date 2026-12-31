@@ -12,6 +12,7 @@ Events, in this order:
                                           or "unavailable"
 
 A refused message gets a normal JSON answer instead: {"detail": {"code", "retry_after_s"}}
+  401 "wrong_eval_key"     only for our evaluation, which sends the header X-Eval-Key
   429 "too_many_messages"  this visitor wrote too much
   503 "daily_limit"        the budget of today is used up
   503 "busy"               the rest of the budget is reserved for answers that still run
@@ -23,7 +24,7 @@ from collections.abc import Callable, Generator, Sequence
 from contextlib import closing
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Header, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import AfterValidator, BaseModel, StringConstraints
@@ -34,7 +35,7 @@ from app.agent import Agent
 from app.ai import AiBusyError, AiError, Turn
 from app.config import Settings
 from app.db.models import Conversation, Message
-from app.limits import LimitError, admit, client_address, finish
+from app.limits import EVALUATION, LimitError, admit, client_address, finish, is_eval_key
 from app.logs import logger
 from app.memory import earlier_turns
 
@@ -82,12 +83,22 @@ class ChatStream(StreamingResponse):
 
 
 @router.post("/chat")
-def chat(body: ChatMessage, request: Request) -> StreamingResponse:
+def chat(
+    body: ChatMessage, request: Request, x_eval_key: Annotated[str | None, Header()] = None
+) -> StreamingResponse:
     state = request.app.state
     request_id = request.state.request_id
+    if x_eval_key is None:
+        address = client_address(request)
+    elif is_eval_key(state.settings, x_eval_key):
+        address = EVALUATION
+    else:
+        # Not treated as a normal visitor: a typing mistake would look like a problem of the limit.
+        logger.warning("wrong_eval_key", extra={"fields": {"request_id": request_id}})
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, {"code": "wrong_eval_key"})
     try:
         conversation_id, earlier = _save_question(
-            state.session_factory, state.settings, body, client_address(request), request_id
+            state.session_factory, state.settings, body, address, request_id
         )
     except LimitError as error:
         # Without the address: it does not belong in the logs.
