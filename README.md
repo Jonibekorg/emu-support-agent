@@ -6,8 +6,8 @@ A support website that answers customer questions from the public documents of E
 service in Uzbekistan, and shows the source of every answer. When it cannot answer, it opens a ticket
 for a human.
 
-> Student project, not an official EMU Express service. **In progress:** the foundation is ready, the
-> chat is not built yet. See [PLAN.md](PLAN.md).
+> Student project, not an official EMU Express service. **In progress:** the customer chat
+> works, the admin pages and the evaluation are not built yet. See [PLAN.md](PLAN.md).
 
 ## Live links
 
@@ -23,7 +23,7 @@ flowchart LR
     customer([Customer or admin]) --> web[Next.js on Vercel]
     web --> api[FastAPI on Render]
     api --> db[(Neon Postgres + pgvector)]
-    api -.planned.-> ai[AI model API]
+    api --> ai[Gemini API]
 ```
 
 ## Run it locally
@@ -51,15 +51,21 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. The status should say "Online".
+Open http://localhost:3000. The status should say "Online". For answers, `backend/.env` needs a
+`GEMINI_API_KEY`.
 
 ## Tests
 
-They need the local database from `docker compose`, but no API key.
+The backend tests need the local database from `docker compose`. No test needs an API key.
 
 ```powershell
 cd backend
 .\.venv\Scripts\python.exe -m pytest
+```
+
+```powershell
+cd frontend
+npm test
 ```
 
 ## Secrets

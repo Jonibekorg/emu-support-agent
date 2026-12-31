@@ -19,7 +19,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] `POST /api/chat`: streaming, tools `search_documents` and `create_ticket`
 - [x] Citations checked by code, with the exact passage
 - [x] Conversation memory for follow-up questions
-- [ ] Customer chat page, works on a phone
+- [x] Customer chat page, works on a phone
 
 ## Friday: admin, safety, evaluation
 - [ ] Admin login with hashed passwords
@@ -100,5 +100,8 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
   removed before the customer sees it. The page gets the exact text of the passage from our database,
   not from the model. The check proves that the passage was found for this answer, not that it says
   the same thing: a wrong but existing number passes. The evaluation must measure that.
+- **The chat lives only in the open page.** After a reload a new conversation starts, so the assistant
+  never remembers something that the customer cannot see. After an error the customer presses "Try
+  again"; the page never sends a message twice by itself, because every message costs budget.
 - **Tickets can start without a contact.** "Let me talk to a human" creates one immediately.
 - **Admin conversations keep a copy of the chunks**, so they stay readable after a document is deleted.
