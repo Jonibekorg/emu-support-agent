@@ -82,6 +82,10 @@ cd frontend
 npm test
 ```
 
+The prompt injection tests need a `GEMINI_API_KEY` and a copy of the database. The top of
+[eval/injection_tests.py](eval/injection_tests.py) shows how to run them, and
+[eval/results/injection.md](eval/results/injection.md) has the last answers.
+
 ## Secrets
 
 Keys live only in Render and Vercel settings and in local `.env` files, which Git ignores. If you
