@@ -4,7 +4,9 @@ Events, in this order:
   conversation  {"id"}                    send this id with the next message
   sources       {"sources": [{"number", "document_name", "source_url", "content"}]}
   ticket        {"id", "has_contact"}
-  text          {"text"}                  the next piece of the answer
+  text          {"text"}                  the next piece of the answer. A number like [2] is always
+                                          one of the sources above
+  citations     {"numbers": [2, 5]}       the sources that the answer really uses, maybe none
   done          {}                        the answer is complete and saved
   error         {"code"}                  instead of done: "busy" (try again in a minute)
                                           or "unavailable"

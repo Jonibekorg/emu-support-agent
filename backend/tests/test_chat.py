@@ -114,7 +114,14 @@ def rows(db, table):
 def test_searches_then_answers_in_pieces_and_saves_everything(db, database_url):
     ai = FakeAi([search()], ["22 000 ", "so'm [1]"])
     events = send(db, database_url, ai)
-    assert [name for name, _ in events] == ["conversation", "sources", "text", "text", "done"]
+    assert [name for name, _ in events] == [
+        "conversation",
+        "sources",
+        "text",
+        "text",
+        "citations",
+        "done",
+    ]
     sources = events[1][1]["sources"]
     assert [source["number"] for source in sources] == [1, 2, 3, 4, 5]
     assert sources[0] == {
@@ -133,6 +140,27 @@ def test_searches_then_answers_in_pieces_and_saves_everything(db, database_url):
     assert [row.kind for row in usage] == ["chat", "embedding", "chat"]
     assert usage[0].output_tokens == 20
     assert len({row.request_id for row in usage}) == 1
+
+
+def test_only_real_citations_reach_the_customer(db, database_url):
+    ai = FakeAi(["Wait [1]. ", search()], ["22 000 so'm [", "2, 9]", " va [7", "7].", " [3"])
+    events = send(db, database_url, ai)
+    shown = "".join(data["text"] for name, data in events if name == "text")
+    # Before the search there was no passage 1, and there never was a 9 or a 77.
+    assert shown == "Wait. 22 000 so'm [2] va. "
+    assert events[-2] == ("citations", {"numbers": [2]})
+    _, answer = rows(db, Message)
+    assert answer.content == shown.strip()
+    assert [c["number"] for c in answer.retrieved_chunks if c["cited"]] == [2]
+    # The customer can open exactly the text that is in the document.
+    sources = dict(events)["sources"]["sources"]
+    [source] = [s for s in sources if s["number"] == 2]
+    assert source["content"] == "passage 1"
+
+
+def test_answer_without_facts_has_no_citations(db, database_url):
+    events = send(db, database_url, FakeAi([ticket()], ["Ticket opened [1]."]))
+    assert events[-2] == ("citations", {"numbers": []})
 
 
 def test_loop_always_ends_and_searches_only_twice(db, database_url):
