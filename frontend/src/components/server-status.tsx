@@ -24,7 +24,7 @@ const DOT: Record<Status, string> = {
 };
 
 /** Render's free server sleeps when idle, so keep asking until it wakes up. */
-export function ServerStatus() {
+export function useServerStatus() {
   const [status, setStatus] = useState<Status>("checking");
   const [attempt, setAttempt] = useState(0);
 
@@ -61,6 +61,10 @@ export function ServerStatus() {
     setAttempt((n) => n + 1);
   }
 
+  return { status, retry };
+}
+
+export function ServerStatus({ status, retry }: { status: Status; retry: () => void }) {
   return (
     <div role="status" className="flex items-center gap-2 text-sm">
       <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${DOT[status]}`} />

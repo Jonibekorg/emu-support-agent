@@ -3,11 +3,27 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --muted: #5c5c66;
+  --line: #e2e2e7;
+  --control: #85858f;
+  --soft: #f1f3f6;
+  --accent: #1d4ed8;
+  --on-accent: #ffffff;
+  --link: #1d4ed8;
+  --danger: #c62828;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-soft: var(--soft);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-link: var(--link);
+  --color-danger: var(--danger);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -16,6 +32,12 @@
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --muted: #a3a3ad;
+    --line: #2c2c32;
+    --control: #74747e;
+    --soft: #1d1f24;
+    --link: #8ab4ff;
+    --danger: #ff8a80;
   }
 }
 
