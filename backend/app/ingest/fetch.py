@@ -1,15 +1,16 @@
-"""Downloads a public web address and gets its title and text."""
+"""Downloads a public web address and gets its title, text and page key."""
 
 import ipaddress
 import socket
 import time
 from pathlib import PurePosixPath
+from typing import NamedTuple
 from urllib.parse import unquote
 
 import httpx2
 
 from app.ingest.extract import MAX_BYTES, DocumentError, file_to_text, pdf_to_text
-from app.ingest.html import html_to_text
+from app.ingest.html import default_version, html_to_text
 
 MAX_REDIRECTS = 5
 # One slow read may take 15 seconds; the whole download may take 2 minutes.
@@ -17,22 +18,42 @@ READ_TIMEOUT_S = 15
 TOTAL_TIMEOUT_S = 120
 
 
-def url_to_text(url: str, transport: httpx2.BaseTransport | None = None) -> tuple[str, str]:
-    """Returns (title, text). Tests pass a fake transport, so they never use the internet."""
-    data, content_type = _download(url.strip(), transport)
+class WebDocument(NamedTuple):
+    title: str
+    text: str
+    page_key: str  # The same for all language versions of one page.
+
+
+def url_to_text(url: str, transport: httpx2.BaseTransport | None = None) -> WebDocument:
+    """Tests pass a fake transport, so they never use the internet."""
+    data, content_type, final_url = _download(url.strip(), transport)
+    # A file can redirect to a storage address that changes with every upload (the emu.uz price
+    # card does), so its key is the address we asked for.
+    page_key = _page_key(url.strip())
     file_name = unquote(PurePosixPath(httpx2.URL(url.strip()).path).name)
 
     if content_type == "application/pdf" or data.startswith(b"%PDF-"):
-        return file_name or url, pdf_to_text(data)
+        return WebDocument(file_name or url, pdf_to_text(data), page_key)
     if content_type in ("text/html", "application/xhtml+xml"):
         title, text = html_to_text(data)
-        return title or url, text
+        page_key = _page_key(final_url, default_version(data))
+        return WebDocument(title or url, text, page_key)
     if content_type == "text/plain":
-        return file_name or url, file_to_text(data)
+        return WebDocument(file_name or url, file_to_text(data), page_key)
     raise DocumentError("This address is not a web page, a PDF or a text file.")
 
 
-def _download(url: str, transport: httpx2.BaseTransport | None) -> tuple[bytes, str]:
+def _page_key(url: str, default_version: str | None = None) -> str:
+    """The address of the main language version, or else the address of the page itself."""
+    try:
+        address = httpx2.URL(url).join(default_version or "")
+    except httpx2.InvalidURL:  # The page names a broken address: do not use it.
+        address = httpx2.URL(url)
+    return str(address.copy_with(fragment=None))
+
+
+def _download(url: str, transport: httpx2.BaseTransport | None) -> tuple[bytes, str, str]:
+    """Returns the content, its type and the address after all redirects."""
     deadline = time.monotonic() + TOTAL_TIMEOUT_S
     try:
         # trust_env=False: ignore proxy settings, they would skip our address check.
@@ -47,7 +68,8 @@ def _download(url: str, transport: httpx2.BaseTransport | None) -> tuple[bytes, 
                     if response.status_code != 200:
                         raise DocumentError(f"The website answered {response.status_code}.")
                     content_type = response.headers.get("content-type", "").split(";")[0]
-                    return _read(response, deadline), content_type.strip().lower()
+                    data = _read(response, deadline)
+                    return data, content_type.strip().lower(), url
     except (httpx2.HTTPError, httpx2.InvalidURL) as error:
         raise DocumentError("The website could not be opened.") from error
     raise DocumentError("This address redirects too many times.")

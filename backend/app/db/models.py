@@ -64,6 +64,9 @@ class Document(Base):
     name: Mapped[str]
     source_type: Mapped[str]
     source_url: Mapped[str | None]
+    # The same for all language versions of one web page; empty for uploaded files. Not unique,
+    # because a failed version must not block another one: save.py checks the rule.
+    page_key: Mapped[str | None] = mapped_column(index=True)
     # SHA-256 of the content. Unique, so the same document cannot be stored twice.
     content_hash: Mapped[str] = mapped_column(unique=True)
     status: Mapped[str] = mapped_column(server_default="processing")

@@ -14,7 +14,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 ## Thursday: the agent
 - [x] Extract text from PDF, text and URL; split it into chunks
 - [x] Embeddings, saved with the chunks; same document twice makes no duplicates
-- [ ] Pick one language version per page, so copies in uz/ru/en do not fill the top 5
+- [x] Pick one language version per page, so copies in uz/ru/en do not fill the top 5
 - [ ] Search: top 5 chunks. Test Uzbek and Russian questions early
 - [ ] `POST /api/chat`: streaming, tools `search_documents` and `create_ticket`
 - [ ] Citations checked by code, with the exact passage
@@ -43,6 +43,12 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
   of `gemini-embedding-001` returned none) and has no shutdown date.
 - **Same document = same clean text.** We hash the text, not the file or the address, because the HTML
   of a page can change while its text stays the same.
+- **One language version per page: the first one saved stays.** We load the Uzbek pages. We tested 10
+  questions, each in Uzbek, Russian and Uzbek Cyrillic, on the FAQ: the right passage was in the top 5
+  every time, with the Uzbek page and with the Russian one. With both saved, every top 5 contained
+  copies. The rule works for sites that name a main version (`hreflang="x-default"`), as emu.uz does.
+  A new version of a saved page is refused until the old one is deleted, so old and new prices never
+  mix.
 - **Cost is an estimate.** We log real tokens at the paid list price; $0 would make the budget untestable.
 - **No LangChain.** The agent loop is our own code, so every step can be explained.
 - **Exact vector search, no index.** Our collection is small; an index is faster but can miss results.

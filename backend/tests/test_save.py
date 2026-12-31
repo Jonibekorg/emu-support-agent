@@ -146,3 +146,62 @@ def test_empty_and_huge_texts_are_refused_before_any_work(db, monkeypatch):
     with pytest.raises(DocumentError, match="too long"):
         save_text(db, ai, LONG_TEXT)
     assert (ai.calls, count(db, Document)) == (0, 0)
+
+
+PAGE = "https://emu.uz/uz/faq"
+
+
+def test_second_language_of_a_page_is_refused_before_any_ai_call(db):
+    ai = FakeAi()
+    first = save_text(db, ai, "Narxi 22 000 so'm", page_key=PAGE)
+    with pytest.raises(DocumentError, match='already saved: "FAQ"'):
+        save_text(db, ai, "Цена 22 000 сум", page_key=PAGE)
+    assert (ai.calls, count(db, Document)) == (1, 1)
+    # The saved text itself is still fine to send again.
+    assert save_text(db, ai, "Narxi 22 000 so'm", page_key=PAGE).id == first.id
+
+
+def test_failed_version_does_not_block_another_language(db):
+    assert save_text(db, FakeAi(AiError("Busy.")), "Narxi", page_key=PAGE).status == "failed"
+    assert save_text(db, FakeAi(), "Цена", page_key=PAGE).status == "ready"
+    # Now the failed one may not come back: it would be a second version.
+    with pytest.raises(DocumentError, match="already saved"):
+        save_text(db, FakeAi(), "Narxi", page_key=PAGE)
+
+
+def test_other_pages_and_files_without_a_page_do_not_block_each_other(db):
+    save_text(db, FakeAi(), "one", page_key=PAGE)
+    save_text(db, FakeAi(), "two", page_key="https://emu.uz/uz/contact")
+    save_text(db, FakeAi(), "three")
+    save_text(db, FakeAi(), "four")
+    assert count(db, Document) == 4
+
+
+def test_all_languages_at_the_same_moment_keep_only_one(db):
+    ai = FakeAi()
+
+    def save_version(number):
+        try:
+            return save_text(db, ai, f"version {number}", page_key=PAGE).status
+        except DocumentError:
+            return "refused"
+
+    with ThreadPoolExecutor(8) as pool:
+        results = sorted(pool.map(save_version, range(8)))
+    assert results == ["ready"] + ["refused"] * 7
+    assert (ai.calls, count(db, Document)) == (1, 1)
+
+
+def test_stuck_version_cannot_finish_after_another_language_was_saved(db):
+    class StuckAi(FakeAi):
+        """While it works, 11 minutes pass and somebody saves another language."""
+
+        def embed_document(self, title, chunks):
+            with db.begin() as session:
+                long_ago = func.now() - save.STUCK_AFTER - save.timedelta(minutes=1)
+                session.execute(update(Document).values(created_at=long_ago))
+            assert save_text(db, FakeAi(), "Цена", page_key=PAGE).status == "ready"
+            yield from super().embed_document(title, chunks)
+
+    assert save_text(db, StuckAi(), "Narxi", page_key=PAGE).status == "failed"
+    assert count(db, Chunk) == 1
