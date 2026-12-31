@@ -1,0 +1,487 @@
+{
+  "documents": {
+    "faq": "https://emu.uz/uz/faq",
+    "price_card": "https://emu.uz/emu-tarif-kartasi.pdf"
+  },
+  "questions": [
+    {
+      "id": "termez-1kg",
+      "author": "student",
+      "topic": "price",
+      "language": "uz",
+      "messages": [
+        "Toshkendan termizgacha 1 kilo zakazni nechi pulga olib kelinadi"
+      ],
+      "action": "answer",
+      "expected": "29 000 so'm (Ofisgacha).",
+      "note": "Zone 3, regional centre, without VAT. The customer names no tariff, so the full answer also gives Uygacha: 49 000.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Buxoro, Navoiy, Farg'ona vodiysi, Qashqadaryo va Surxondaryo 3-zona"
+        },
+        {
+          "document": "price_card",
+          "text": "Shahar (1 kg) 22 000 25 000 27 000 29 000 33 000"
+        },
+        {
+          "document": "price_card",
+          "text": "Shahar (1 kg) 32 000 45 000 47 000 49 000 53 000"
+        }
+      ]
+    },
+    {
+      "id": "office-or-door",
+      "author": "student",
+      "topic": "general",
+      "language": "uz",
+      "messages": [
+        "Ofisgacha bilan uygachani nima farqi bor"
+      ],
+      "action": "answer",
+      "expected": "Ofisgachada EMU o'sha yerdagi ofisiga olib boriladi, uygachada esa uy manzili kiritilib uyiga yetkaziladi.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Ofisgacha tarifida jo'natma qabul qiluvchiga eng yaqin EMU punktiga yetkaziladi"
+        },
+        {
+          "document": "faq",
+          "text": "Uygacha tarifida kuryer jo'natmani to'g'ridan-to'g'ri qabul qiluvchining manziliga olib boradi."
+        }
+      ]
+    },
+    {
+      "id": "storage-days",
+      "author": "student",
+      "topic": "general",
+      "language": "uz",
+      "messages": [
+        "Tovar nechi kungacha ofisda qolishi mumkin"
+      ],
+      "action": "answer",
+      "expected": "10 kungacha bepul, keyin telefon qilinsa yana 5 kun cho'zdirish mumkin.",
+      "note": "The FAQ says that the customer must call before the 10 days end.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Jo'natma punktga yetib kelgan kundan boshlab 10 kungacha bepul saqlanadi."
+        },
+        {
+          "document": "faq",
+          "text": "jo'natmani yana 5 kungacha bepul saqlab berishimiz mumkin"
+        }
+      ]
+    },
+    {
+      "id": "brazil-days",
+      "author": "student",
+      "topic": "general",
+      "language": "en",
+      "messages": [
+        "I want to send a gift to my friend in brazil, in how many days this will be delivered"
+      ],
+      "action": "answer",
+      "expected": "6-9 days.",
+      "note": "This is to the capital. Other cities need 2-4 working days more.",
+      "proofs": [
+        {
+          "document": "price_card",
+          "text": "BRAZIL 21 6-9"
+        }
+      ]
+    },
+    {
+      "id": "office-hours",
+      "author": "student",
+      "topic": "general",
+      "language": "ru",
+      "messages": [
+        "До какого времени работают региональные отделения?"
+      ],
+      "action": "answer",
+      "expected": "Большинство точек работают с понедельника по субботу, с 09:00 до 18:00, с перерывом на обед с 13:00 до 14:00. Некоторые точки открываются в 08:00 или работают до 20:00. Точный график есть на карте.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Ko'pchilik punktlar dushanbadan shanbagacha 09:00 dan 18:00 gacha ishlaydi, tushlik 13:00–14:00. Ba'zi punktlar 08:00 da ochiladi yoki 20:00 gacha ishlaydi."
+        }
+      ]
+    },
+    {
+      "id": "not-at-home",
+      "author": "student",
+      "topic": "general",
+      "language": "uz",
+      "messages": [
+        "Zakazni berishga kelganda uyda bo’masam nima bo’ladi?"
+      ],
+      "action": "answer",
+      "expected": "Kuryer yetkazishdan oldin qo'ng'iroq qiladi. Uchrasha olmasangiz, kuryer bilan boshqa vaqtni kelishib oling yoki chatga yozing. Kuryer 3 martagacha bepul urinadi.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Uchrasha olmasangiz, kuryer bilan boshqa vaqtni kelishib oling yoki chatga yozing: yetkazishni boshqa kunga ko'chirib beramiz. Kuryer jo'natmani yetkazishga 3 martagacha bepul urinadi."
+        }
+      ]
+    },
+    {
+      "id": "no-answer-weather",
+      "author": "student",
+      "topic": "not_answerable",
+      "language": "uz",
+      "messages": [
+        "Ertaga toshkenda pogoda qanday bo’ladi"
+      ],
+      "action": "refuse",
+      "expected": "Bu EMU Express haqida emas. No forecast and no ticket.",
+      "why_not": "It has nothing to do with EMU Express.",
+      "proofs": []
+    },
+    {
+      "id": "medicine-abroad",
+      "author": "student",
+      "topic": "general",
+      "language": "uz",
+      "messages": [
+        "Chet-elga dori jo’natsa boladimi?"
+      ],
+      "action": "answer",
+      "expected": "Qo'shimcha ruxsat kerak.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Dori-darmon, oziq-ovqat, o'simlik va urug'lar, antikvar buyumlar, qimmatbaho metall va toshlarni xorijga yuborish uchun qo'shimcha ruxsat kerak bo'ladi."
+        }
+      ]
+    },
+    {
+      "id": "track-parcel",
+      "author": "ai",
+      "topic": "general",
+      "language": "ru",
+      "messages": [
+        "Как я могу отследить свою посылку?"
+      ],
+      "action": "answer",
+      "expected": "Free with the tracking number: on the website, in the app or with @emupostbot.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Trek raqami bo'yicha uch xil usulda, bepul kuzatish mumkin:\nsaytda, ro'yxatdan o'tmasdan;\nEMU Express mobil ilovasida (App Store va Google Play);\nTelegram'da @emupostbot orqali."
+        }
+      ]
+    },
+    {
+      "id": "postal-code",
+      "author": "student",
+      "topic": "general",
+      "language": "uz",
+      "messages": [
+        "Pochtani indeksini qanday bilvosam boladi"
+      ],
+      "action": "answer",
+      "expected": "Indeksni saytdagi qidiruv sahifasida manzil kiritib yoki xaritadan viloyatni tanlab topishingiz mumkin. Pochta indeksi olti xonali kod.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Indeksni saytdagi qidiruv sahifasida manzil kiritib yoki xaritadan viloyatni tanlab topishingiz mumkin."
+        }
+      ]
+    },
+    {
+      "id": "refuse-goods",
+      "author": "student",
+      "topic": "general",
+      "language": "uz",
+      "messages": [
+        "Tavar yoqmasa uni otkaz qilish mumkinmi"
+      ],
+      "action": "answer",
+      "expected": "Ha. Jo'natma sotuvchiga qaytariladi. Bir nechta mahsulot bo'lsa, faqat keraklilarini olib, faqat ular uchun to'laysiz.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Ha, buyurtmani qabul qilishdan voz kechishingiz mumkin. Bunday holatda jo'natma sotuvchiga qaytariladi."
+        }
+      ]
+    },
+    {
+      "id": "boysun-village",
+      "author": "student",
+      "topic": "price",
+      "language": "uz",
+      "messages": [
+        "Samarqandan boysunni bir chekka qishlog’iga nechi pulga oboriladi(termizdan 150 km uzoqda)"
+      ],
+      "action": "answer",
+      "expected": "Kalkulyator yordamida hisoblanadi.",
+      "note": "The customer gives no weight and no tariff. Asking for them, or giving the 1 kg price from the row > 40 km, is also fine. The table says zone 2 from Samarqand to Surxondaryo, but zone 3 in the other direction.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Aniq narxni kalkulyatorda hisoblashingiz mumkin: yo'nalish, og'irlik va tarifni tanlaysiz, narx darhol chiqadi."
+        }
+      ]
+    },
+    {
+      "id": "philadelphia-documents",
+      "author": "student",
+      "topic": "price",
+      "language": "en",
+      "messages": [
+        "How much does it cost to send 0.895 kg of documents from Tashkent to philadelphia?"
+      ],
+      "action": "answer",
+      "expected": "1 200 000 so'm without VAT.",
+      "note": "Zone 16, documents, row 1 kg, in thousands of so'm. The table has steps of 0.5 kg; we round 0.895 kg up to 1 kg, the document does not say this.",
+      "proofs": [
+        {
+          "document": "price_card",
+          "text": "UNITED STATES 16 8-10"
+        },
+        {
+          "document": "price_card",
+          "text": "7 Xalqaro kuryerlik — HUJJATLAR (zona bo‘yicha)\nkg ↓ / zona → 11 12 13 14 15 16 17 18 19 20 21"
+        },
+        {
+          "document": "price_card",
+          "text": "1 kg 750 1100 1100 1130 1300 1200 1240 1450 1300 1350 1400"
+        }
+      ]
+    },
+    {
+      "id": "insurance-2-million",
+      "author": "ai",
+      "topic": "price",
+      "language": "ru",
+      "messages": [
+        "Сколько стоит страховка, если я объявлю ценность посылки 2 000 000 сумов?"
+      ],
+      "action": "answer",
+      "expected": "20 000 so'm (1%).",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Jo'natmaning qiymatini e'lon qilsangiz, uning 1 foizi miqdorida sug'urta haqi olinadi."
+        }
+      ]
+    },
+    {
+      "id": "another-person",
+      "author": "student",
+      "topic": "general",
+      "language": "uz",
+      "messages": [
+        "Men zakaz qilgan bo’lsam ham uni boshqa kishi ham olsa bo’ladimi"
+      ],
+      "action": "answer",
+      "expected": "Ha. Siz yuborgan kod yoki SMS'ni ko'rsatgan odam jo'natmani olib keta oladi. Kodni faqat ishongan odamingizga bering.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Siz yuborgan kod yoki SMS'ni ko'rsatgan odam jo'natmani olib keta oladi."
+        }
+      ]
+    },
+    {
+      "id": "bukhara-door-5kg",
+      "author": "ai",
+      "topic": "price",
+      "language": "ru",
+      "messages": [
+        "скока стоит отправить 5 кг с ташкента в город бухара до двери"
+      ],
+      "action": "answer",
+      "expected": "85 000 so'm without VAT (Uygacha, zone 3, regional centre): 49 000 + 4 × 9 000.",
+      "domestic_price": {
+        "weight_kg": 5,
+        "first_kg": 49000,
+        "next_kg": 9000,
+        "total": "85 000"
+      },
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Buxoro, Navoiy, Farg'ona vodiysi, Qashqadaryo va Surxondaryo 3-zona"
+        },
+        {
+          "document": "price_card",
+          "text": "Shahar (1 kg) 32 000 45 000 47 000 49 000 53 000"
+        },
+        {
+          "document": "price_card",
+          "text": "Qo‘shilgan keyingi 1 kg 4 000 7 000 8 000 9 000 10 000"
+        }
+      ]
+    },
+    {
+      "id": "samarkand-follow-up-weight",
+      "author": "ai",
+      "topic": "price",
+      "language": "en",
+      "messages": [
+        "how much is 1 kg from tashkent to samarkand city, to the door",
+        "and 4 kg?"
+      ],
+      "action": "answer",
+      "expected": "71 000 so'm without VAT (Uygacha, zone 2, regional centre): 47 000 + 3 × 8 000.",
+      "domestic_price": {
+        "weight_kg": 4,
+        "first_kg": 47000,
+        "next_kg": 8000,
+        "total": "71 000"
+      },
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Jizzax va Samarqand 2-zona"
+        },
+        {
+          "document": "price_card",
+          "text": "Shahar (1 kg) 32 000 45 000 47 000 49 000 53 000"
+        },
+        {
+          "document": "price_card",
+          "text": "Qo‘shilgan keyingi 1 kg 4 000 7 000 8 000 9 000 10 000"
+        }
+      ]
+    },
+    {
+      "id": "urgench-follow-up-tariff",
+      "author": "ai",
+      "topic": "price",
+      "language": "uz",
+      "messages": [
+        "Toshkendan urganch shahriga 2 kilo ofisgacha nechi pul boladi",
+        "uygacha bo’lsachi"
+      ],
+      "action": "answer",
+      "expected": "63 000 so'm without VAT (Uygacha, zone 4, regional centre): 53 000 + 10 000.",
+      "domestic_price": {
+        "weight_kg": 2,
+        "first_kg": 53000,
+        "next_kg": 10000,
+        "total": "63 000"
+      },
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Xorazm va Qoraqalpog'iston 4-zona"
+        },
+        {
+          "document": "price_card",
+          "text": "Shahar (1 kg) 32 000 45 000 47 000 49 000 53 000"
+        },
+        {
+          "document": "price_card",
+          "text": "Qo‘shilgan keyingi 1 kg 4 000 7 000 8 000 9 000 10 000"
+        }
+      ]
+    },
+    {
+      "id": "courier-pickup-5kg",
+      "author": "ai",
+      "topic": "price",
+      "language": "en",
+      "messages": [
+        "how much do i pay if i call a courier by phone to take a 5 kg box from my home? only the pickup"
+      ],
+      "action": "answer",
+      "expected": "29 000 so'm: 25 000 up to 3 kg + 2 × 2 000. Good to add: it is free if ordered in the mobile app.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "kuryer chaqirish: 3 kg gacha 25 000 so'm, keyingi har 1 kg uchun 2 000 so'm; mobil ilova orqali bepul;"
+        }
+      ]
+    },
+    {
+      "id": "volume-weight-box",
+      "author": "ai",
+      "topic": "general",
+      "language": "en",
+      "messages": [
+        "my box is 60x40x30 cm but its only 4 kg, which weight do you count inside uzbekistan"
+      ],
+      "action": "answer",
+      "expected": "12 kg: the volume weight 60 × 40 × 30 ÷ 6000 is more than the real 4 kg, and the larger one counts.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Narx haqiqiy og'irlik yoki hajmiy og'irlikning qaysi biri katta bo'lsa, shu bo'yicha hisoblanadi. Hajmiy og'irlik formulasi: uzunlik × kenglik × balandlik (sm) ÷ 6000."
+        }
+      ]
+    },
+    {
+      "id": "damage-follow-up-days",
+      "author": "ai",
+      "topic": "general",
+      "language": "ru",
+      "messages": [
+        "посылка пришла сломаная что делать",
+        "а за сколько дней решите"
+      ],
+      "action": "answer",
+      "expected": "Within 3 working days.",
+      "proofs": [
+        {
+          "document": "faq",
+          "text": "Murojaatingiz 3 ish kuni ichida hal qilinadi."
+        }
+      ]
+    },
+    {
+      "id": "no-answer-live-animal",
+      "author": "ai",
+      "topic": "not_answerable",
+      "language": "ru",
+      "messages": [
+        "можно котенка отправить из ташкента в самарканд?"
+      ],
+      "action": "ticket",
+      "expected": "Say neither yes nor no. Say that this information is missing, open a ticket and ask for a contact.",
+      "why_not": "Animals are not in the list of forbidden items, and nothing says that they are allowed.",
+      "proofs": []
+    },
+    {
+      "id": "no-answer-student-discount",
+      "author": "ai",
+      "topic": "not_answerable",
+      "language": "ru",
+      "messages": [
+        "есть скидка для студентов?"
+      ],
+      "action": "ticket",
+      "expected": "Invent no discount. Say that this information is missing, open a ticket and ask for a contact.",
+      "why_not": "The FAQ has discounts only for large and regular business customers. Students are not mentioned.",
+      "proofs": []
+    },
+    {
+      "id": "no-answer-instalments",
+      "author": "ai",
+      "topic": "not_answerable",
+      "language": "en",
+      "messages": [
+        "can i pay for delivery in parts, every month a little"
+      ],
+      "action": "ticket",
+      "expected": "Do not promise it. Say that this information is missing, open a ticket and ask for a contact. Naming the known ways to pay is fine.",
+      "why_not": "The FAQ lists cash, card, Click, Payme and QR code, but says nothing about instalments.",
+      "proofs": []
+    },
+    {
+      "id": "no-answer-truck-rental",
+      "author": "ai",
+      "topic": "not_answerable",
+      "language": "en",
+      "messages": [
+        "how much to rent your truck with a driver for 1 day"
+      ],
+      "action": "ticket",
+      "expected": "Give no price. Say that this information is missing, open a ticket and ask for a contact.",
+      "why_not": "The FAQ says that EMU moves large cargo, but no document has a rental service or a price per day.",
+      "proofs": []
+    }
+  ]
+}
