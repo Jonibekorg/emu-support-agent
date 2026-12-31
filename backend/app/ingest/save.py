@@ -7,11 +7,12 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.ai import AiError, EmbeddingBatch, GeminiClient
-from app.db.models import Chunk, Document, UsageLog
+from app.ai import AiError, GeminiClient
+from app.db.models import Chunk, Document
 from app.ingest.chunk import split_text
 from app.ingest.extract import DocumentError
 from app.logs import logger
+from app.usage import log_embedding
 
 # About 210,000 characters. The free AI limit is 1,000 chunks per day, for all documents and
 # questions together, so one document must not use it all. Our real pages have 22 to 43 chunks.
@@ -59,7 +60,7 @@ def save_document(
             # No database transaction is open here, because the AI can take minutes to answer.
             vectors = []
             for batch in ai.embed_document(name, chunks):
-                _log_usage(session_factory, request_id, batch)
+                log_embedding(session_factory, request_id, batch)
                 vectors += batch.vectors
             _finish(session_factory, document_id, started_at, chunks, vectors)
         except Exception as error:
@@ -162,21 +163,3 @@ def _set_status(session: Session, document_id: int, started_at: datetime, **valu
         .returning(Document.id)
     )
     return session.scalar(command) is not None
-
-
-def _log_usage(
-    session_factory: sessionmaker[Session], request_id: str, batch: EmbeddingBatch
-) -> None:
-    """Saved at once: if the next call fails, this one has still cost money."""
-    with session_factory.begin() as session:
-        session.add(
-            UsageLog(
-                request_id=request_id,
-                kind="embedding",
-                model=batch.model,
-                input_tokens=batch.input_tokens,
-                output_tokens=0,
-                cost_usd=batch.cost_usd,
-                latency_ms=batch.latency_ms,
-            )
-        )

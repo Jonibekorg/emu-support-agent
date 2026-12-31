@@ -29,6 +29,7 @@ BATCH_SIZE = 50
 TIMEOUT_S = 60
 MAX_TRIES = 3
 MAX_WAIT_S = 60  # The free limits count per minute, so waiting longer does not help.
+QUESTION_MAX_WAIT_S = 5  # A customer is waiting: better a quick "busy" than a silent minute.
 
 
 class AiError(Exception):
@@ -62,12 +63,15 @@ class GeminiClient:
         """Gives the batches one by one, so the caller can log the cost of each call at once.
 
         This model has no "task type" setting: the text itself says that it is a document.
-        A question must start with "task: question answering | query: " instead.
+        A question starts with a task instead, see embed_question.
         """
         for batch in batched(chunks, BATCH_SIZE):
             yield self._embed([f"title: {title} | text: {chunk}" for chunk in batch])
 
-    def _embed(self, texts: list[str]) -> EmbeddingBatch:
+    def embed_question(self, question: str) -> EmbeddingBatch:
+        return self._embed([f"task: question answering | query: {question}"], QUESTION_MAX_WAIT_S)
+
+    def _embed(self, texts: list[str], max_wait_s: float = MAX_WAIT_S) -> EmbeddingBatch:
         requests = [
             {
                 "model": f"models/{EMBEDDING_MODEL}",
@@ -81,7 +85,7 @@ class GeminiClient:
             for text in texts
         ]
         response, latency_ms = self._post(
-            f"{EMBEDDING_MODEL}:batchEmbedContents", {"requests": requests}
+            f"{EMBEDDING_MODEL}:batchEmbedContents", {"requests": requests}, max_wait_s
         )
         try:
             answer = response.json()
@@ -99,7 +103,7 @@ class GeminiClient:
         cost = tokens * EMBEDDING_USD_PER_MILLION_TOKENS / 1_000_000
         return EmbeddingBatch(vectors, EMBEDDING_MODEL, tokens, cost, latency_ms)
 
-    def _post(self, path: str, body: dict) -> tuple[httpx2.Response, int]:
+    def _post(self, path: str, body: dict, max_wait_s: float) -> tuple[httpx2.Response, int]:
         """Returns the answer and its time in ms. Tries again only if waiting can help."""
         if not self._api_key:
             raise AiError("The AI key is missing. Set GEMINI_API_KEY on the server.")
@@ -127,7 +131,7 @@ class GeminiClient:
                 logger.warning("ai_call_failed", extra={"fields": fields})
 
                 wait = _seconds_to_wait(response, attempt)
-                if attempt == MAX_TRIES or wait > MAX_WAIT_S:
+                if attempt == MAX_TRIES or wait > max_wait_s:
                     break
                 self._sleep(wait)
         raise AiError("The AI service is busy or not available. Try again in a few minutes.")
