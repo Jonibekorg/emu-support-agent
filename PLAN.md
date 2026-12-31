@@ -31,11 +31,11 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] Prompt injection tests: in a chat message and in a document
 - [x] 25 test questions, 5 of them not answerable
 - [x] A safe way for the evaluation to pass the rate limit, and for the teacher to run it
-- [ ] `eval/run_eval.py` and the first result table
+- [x] `eval/run_eval.py` and the first result table
 
 ## Saturday: finish
-- [ ] Change one thing, run the evaluation again, compare. First idea: start a new chunk at every PDF
-      page (see "Price questions" below)
+- [ ] Change one thing, run the evaluation again, compare. First idea: one whole chunk for
+      every PDF page (see "Price questions" below)
 - [ ] README: architecture, results, trade-offs, limits
 - [ ] No new features after 12:00
 - [ ] Run the teacher's checklist on a phone, search the Git history for keys, send
@@ -142,6 +142,16 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
   also delete documents and read contacts. The key only changes the limit for one address to 10
   messages per minute and 100 per day. The daily budget stays, so a stolen key cannot cost more. A
   wrong key gets 401, and without `EVAL_KEY` on the server nobody can use it.
+- **First evaluation: 23 of 25 good** (31 December, a local copy of the database, 72 chat calls). Prices 6
+  of 8, others 12 of 12, not answerable 5 of 5. We read all answers, and both bad ones are real mistakes:
+  - Documents to Philadelphia: "1,200" instead of 1 200 000 so'm. The table was cut just before its last
+    line, "prices in thousands", and the chunk starts with the end of the page before: "prices in so'm".
+    One whole chunk per PDF page could repair this. Only starting a new chunk at every page is not
+    enough: this page has 903 characters and a chunk at most 800. The longest page has 1,184.
+  - Courier for 5 kg: it gave the right rates (25 000 up to 3 kg, then 2 000 per kg), but not the sum.
+- **Simple rules grade the answers, not another AI.** A rule is free and always gives the same grade. The
+  weak point: it only looks for certain words and numbers, so a person must read the answers. The raw
+  answers are saved, so after a change of the rules `--regrade` works without new AI calls.
 - **Tickets can start without a contact.** "Let me talk to a human" creates one immediately.
 - **Admin conversations keep a copy of the chunks**, so they stay readable after a document is deleted.
   They also show passages that were found but not cited: this helps to see why an answer is wrong.
