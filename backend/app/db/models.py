@@ -156,3 +156,25 @@ class ChatRequest(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
     # Empty while the answer is being written: its cost is not known yet.
     finished_at: Mapped[datetime | None]
+
+
+class AdminSession(Base):
+    """A login. Only the hash of the token is saved, so a stolen table opens no session."""
+
+    __tablename__ = "admin_sessions"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+
+
+class LoginAttempt(Base):
+    """Counts password guesses. Rows older than 15 minutes are deleted at the next login."""
+
+    __tablename__ = "login_attempts"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    address: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

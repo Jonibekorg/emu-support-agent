@@ -54,7 +54,7 @@ export async function* sendMessage(
   }
 }
 
-async function readProblem(response: Response): Promise<Problem> {
+export async function readProblem(response: Response): Promise<Problem> {
   if (response.status === 404) return { code: "conversation_lost" };
   // Only our own refusals have a code. Others can be a text, a list or not JSON at all.
   const body = await response.json().catch(() => null);

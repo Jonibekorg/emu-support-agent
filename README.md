@@ -7,7 +7,7 @@ service in Uzbekistan, and shows the source of every answer. When it cannot answ
 for a human.
 
 > Student project, not an official EMU Express service. **In progress:** the customer chat
-> works, the admin pages and the evaluation are not built yet. See [PLAN.md](PLAN.md).
+> and the admin login work, the admin pages and the evaluation are not built yet. See [PLAN.md](PLAN.md).
 
 ## Live links
 
@@ -53,6 +53,19 @@ npm run dev
 
 Open http://localhost:3000. The status should say "Online". For answers, `backend/.env` needs a
 `GEMINI_API_KEY`.
+
+## Create an admin
+
+There is no registration page. This command asks for an email and a password (at least 12 characters)
+and does not show what you type. Run it again with the same email to change the password.
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m app.create_admin
+```
+
+For the live database add `--online` and paste the Neon connection string when it asks. Then log in at
+`/admin`.
 
 ## Tests
 

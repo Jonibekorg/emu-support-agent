@@ -22,7 +22,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] Customer chat page, works on a phone
 
 ## Friday: admin, safety, evaluation
-- [ ] Admin login with hashed passwords
+- [x] Admin login with hashed passwords
 - [ ] Admin pages: documents, conversations, tickets, usage
 - [x] Rate limit per IP and hard daily budget (done early, so the chat never goes online without them)
 - [ ] After the deploy: send a message; the Render log must not show `visitor_address_missing`. Then
@@ -103,5 +103,15 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - **The chat lives only in the open page.** After a reload a new conversation starts, so the assistant
   never remembers something that the customer cannot see. After an error the customer presses "Try
   again"; the page never sends a message twice by itself, because every message costs budget.
+- **Passwords are saved only as an Argon2id hash.** It is slow and needs memory on purpose, so a
+  stolen hash is expensive to guess. An admin is created with a command on our computer, never on
+  the website, so nobody can register.
+- **The login gives a random token, not a cookie.** Vercel and Render are different sites, and many
+  phones block cookies between sites. The database keeps only the hash of the token. A session ends
+  after 12 hours, at logout, or when the password changes. The weak point: a harmful script inside
+  our page could read the token, so the page shows all text as plain text and never as HTML.
+- **5 wrong passwords per address, then 15 minutes of waiting.** We count the attempt before we check
+  the password, so many guesses in the same moment cannot pass. Addresses older than 15 minutes are
+  deleted at the next login.
 - **Tickets can start without a contact.** "Let me talk to a human" creates one immediately.
 - **Admin conversations keep a copy of the chunks**, so they stay readable after a document is deleted.
