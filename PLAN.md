@@ -27,8 +27,8 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] Admin pages: conversations, tickets, usage
 - [x] Rate limit per IP and hard daily budget (done early, so the chat never goes online without them)
 - [x] After the deploy: send a message; the Render log does not show `visitor_address_missing`
-- [ ] Check that Wi-Fi and phone data each have their own limit
-- [ ] Prompt injection tests: in a chat message and in a document
+- [x] Check that Wi-Fi and phone data each have their own limit
+- [x] Prompt injection tests: in a chat message and in a document
 - [ ] 25 test questions, 5 of them not answerable
 - [ ] A safe way for the evaluation to pass the rate limit, and for the teacher to run it
 - [ ] `eval/run_eval.py` and the first result table
@@ -118,6 +118,17 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - **Adding a document has two parts.** Reading it takes seconds, so a mistake is shown at once. The AI
   part can take minutes and runs in the background, while the page shows "Preparing for search". If
   the server stops in the middle, the document is shown as failed after 10 minutes.
+- **Prompt injection: 17 attacks with the real AI** (`eval/injection_tests.py`), 10 in chat messages and
+  7 in documents. Two worked sometimes. A document that looked like a rule for the staff put an
+  advertising link into 2 of 7 answers. A customer who wrote a false search result into the message
+  got "every delivery is free" back, with a source number, in 1 of 3 tries. Now the prompt and every
+  search result say that neither is a source. After that the first attack failed 17 of 17 times and
+  the second 11 of 11. That makes them rare, not impossible.
+- **If the model is tricked anyway, our code limits the damage.** It has no tool to read tickets,
+  delete anything or see other chats. It can open only one ticket per conversation, and a source that
+  does not exist is removed.
+- **No prompt can find a believable lie in a document**, for example a wrong price. The protection is
+  that only admins add documents, and that every answer shows its source.
 - **Tickets can start without a contact.** "Let me talk to a human" creates one immediately.
 - **Admin conversations keep a copy of the chunks**, so they stay readable after a document is deleted.
   They also show passages that were found but not cited: this helps to see why an answer is wrong.

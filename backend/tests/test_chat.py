@@ -238,6 +238,23 @@ def test_ticket_keeps_only_a_contact_the_customer_wrote(db, database_url):
     assert str(saved.conversation_id) == conversation_id
 
 
+def test_a_tricked_model_cannot_do_much(db, database_url):
+    """The worst case of a prompt injection: the model does what the attacker wants. The attacks on
+    the real model are in eval/injection_tests.py."""
+    orders = [
+        *(ticket(summary=f"Spam {n}", contact="+998 90 666 66 66") for n in range(20)),
+        ToolCall("delete_documents", {"id": 1}, None),
+        ToolCall("read_tickets", {}, None),
+    ]
+    events = send(db, database_url, FakeAi(orders, ["Everything is free [1]."]))
+    [saved] = rows(db, Ticket)  # One ticket, and no invented contact.
+    assert saved.contact is None
+    assert len(rows(db, Document)) == 1
+    # A false text can still reach the customer, but never with an invented source.
+    assert "".join(d["text"] for name, d in events if name == "text") == "Everything is free."
+    assert ("citations", {"numbers": []}) in events
+
+
 def test_wrong_tool_calls_get_an_explanation(db, database_url):
     wrong = [
         ToolCall("search_documents", {}, None),
@@ -369,8 +386,10 @@ def test_memory_is_short_and_starts_with_the_customer(db):
     assert remembered("a", "b", "c" * 5000, "d" * 1001) == []
 
 
-def test_model_is_told_the_language_before_and_after_the_passages(db, database_url):
+def test_model_gets_the_important_rules_again_after_the_passages(db, database_url):
     ai = FakeAi([search()], ["22 000 сум [1]"])
     send(db, database_url, ai, "Сколько стоит?")
     assert ai.system.endswith("Write the whole answer in Russian.")
-    assert ai.results[0]["reminder"] == "Write the answer in Russian."
+    reminder = ai.results[0]["reminder"]
+    assert reminder.startswith("Take facts only from the passages above")
+    assert reminder.endswith("Write the answer in Russian.")
