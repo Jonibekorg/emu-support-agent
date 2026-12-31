@@ -10,8 +10,10 @@ from typing import Any
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.ai import AiBusyError, AiError, GeminiClient, Tool, ToolCall
+from app.citations import CitationCheck
 from app.db.models import Message
 from app.language import answer_language
+from app.logs import logger
 from app.search import Passage, search_documents
 from app.tickets import open_ticket
 from app.usage import log_chat
@@ -119,7 +121,9 @@ class Agent:
         self._conversation_id = conversation_id
         self._request_id = request_id
         self._passages: list[Passage] = []  # Passage [1] is the first one.
+        self._citations = CitationCheck()
         self._searches = 0
+        self._has_ticket = False
         self._language = ""
 
     def answer(self, message: str) -> Iterator[Event]:
@@ -139,11 +143,15 @@ class Agent:
             try:
                 with closing(chat.stream(tool_use)) as pieces:
                     for piece in pieces:
-                        text += piece
-                        yield "text", {"text": piece}
+                        if checked := self._citations.feed(piece, known=len(self._passages)):
+                            text += checked
+                            yield "text", {"text": checked}
             finally:
                 if chat.usage:
                     log_chat(self._session_factory, self._request_id, chat.usage)
+            if rest := self._citations.flush():
+                text += rest
+                yield "text", {"text": rest}
             if not chat.tool_calls:
                 break
             results = []
@@ -159,6 +167,8 @@ class Agent:
         if not text.strip():
             raise AiError("The AI service sent an empty answer.")
         self._save(text.strip())
+        self._log_citation_problems()
+        yield "citations", {"numbers": self._citations.cited}
 
     def _run_tool(self, call: ToolCall) -> tuple[dict[str, Any], Event | None]:
         """Returns the result for the model and the event for the website.
@@ -206,6 +216,7 @@ class Agent:
         self, summary: str, contact: str | None
     ) -> tuple[dict[str, Any], Event | None]:
         ticket = open_ticket(self._session_factory, self._conversation_id, summary, contact)
+        self._has_ticket = True
         has_contact = ticket.contact is not None
         result = {
             "ticket_number": ticket.id,
@@ -217,13 +228,24 @@ class Agent:
     def _numbered(self) -> list[dict[str, Any]]:
         return [{"number": i, **asdict(p)} for i, p in enumerate(self._passages, 1)]
 
+    def _log_citation_problems(self) -> None:
+        fields = {"request_id": self._request_id, "passages": len(self._passages)}
+        if self._citations.unknown:
+            fields["removed"] = self._citations.unknown[:10]
+            logger.warning("unknown_citation", extra={"fields": fields})
+        elif self._passages and not self._citations.cited and not self._has_ticket:
+            # Often fine, for example "I only help with EMU Express".
+            logger.info("answer_without_citation", extra={"fields": fields})
+
     def _save(self, text: str) -> None:
+        cited = self._citations.cited
+        chunks = [{**p, "cited": p["number"] in cited} for p in self._numbered()]
         with self._session_factory.begin() as session:
             session.add(
                 Message(
                     conversation_id=self._conversation_id,
                     role="assistant",
                     content=text,
-                    retrieved_chunks=self._numbered(),
+                    retrieved_chunks=chunks,
                 )
             )

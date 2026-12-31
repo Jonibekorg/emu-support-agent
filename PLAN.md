@@ -17,8 +17,9 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] Pick one language version per page, so copies in uz/ru/en do not fill the top 5
 - [x] Search: top 5 chunks. Test Uzbek and Russian questions early
 - [x] `POST /api/chat`: streaming, tools `search_documents` and `create_ticket`
-- [ ] Citations checked by code, with the exact passage
-- [ ] Conversation memory for follow-up questions
+- [x] Citations checked by code, with the exact passage
+- [ ] Conversation memory for follow-up questions. Remove old numbers like [2] from the history: in a
+      new answer they would point to another passage
 - [ ] Customer chat page, works on a phone
 
 ## Friday: admin, safety, evaluation
@@ -80,8 +81,13 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - **Price questions are the weak point.** 12 of 12 general questions found the right passage in the top
   5, but only 5 of 6 about home delivery prices. The PDF table is glued to the page before it, and an
   international price row can rank higher. One chunk per PDF page moved the worst case from place 7 to
-  1, but another from 4 to 6, so the evaluation must decide.
+  1, but another from 4 to 6, so the evaluation must decide. In a real answer about "Uygacha", the
+  sentence about VAT cited a passage that says it about "Ofisgacha", because the page was split there.
 - **Facts come only from a new search.** Chat history helps to understand a question, but a deleted
   document must not be answered from memory.
+- **Our code checks every citation.** A number like [9] that the agent never gave to the model is
+  removed before the customer sees it. The page gets the exact text of the passage from our database,
+  not from the model. The check proves that the passage was found for this answer, not that it says
+  the same thing: a wrong but existing number passes. The evaluation must measure that.
 - **Tickets can start without a contact.** "Let me talk to a human" creates one immediately.
 - **Admin conversations keep a copy of the chunks**, so they stay readable after a document is deleted.
