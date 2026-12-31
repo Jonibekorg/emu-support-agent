@@ -217,7 +217,7 @@ def test_customer_who_leaves_is_counted_at_once(db, pieces_before_leaving):
     order = []
 
     class FakeAgent:
-        def answer(self, message):
+        def answer(self, message, earlier):
             try:
                 while True:
                     yield "text", {"text": "Hel"}
@@ -229,7 +229,7 @@ def test_customer_who_leaves_is_counted_at_once(db, pieces_before_leaving):
         finish(db, "left")
 
     # This variable keeps the generator alive, so Python cannot clean it up by luck.
-    events = _events(FakeAgent(), uuid.uuid4(), "Salom", "left")
+    events = _events(FakeAgent(), uuid.uuid4(), "Salom", [], "left")
     sent = 0
 
     async def send(message):

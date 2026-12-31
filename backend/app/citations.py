@@ -13,6 +13,11 @@ MARKER = re.compile(r"\s*\[\s*([0-9]+(?:\s*[,;–-]\s*[0-9]+)*)\s*\]")
 UNFINISHED = re.compile(r"\s*(?:\[[0-9\s,;–-]*)?$")
 
 
+def without_citations(answer: str) -> str:
+    """For old answers: in a new one, the same number would mean another passage."""
+    return MARKER.sub("", answer)
+
+
 class CitationCheck:
     """Use one for a whole answer: feed() for every piece, flush() when a model call is over."""
 

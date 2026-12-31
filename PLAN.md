@@ -18,8 +18,7 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - [x] Search: top 5 chunks. Test Uzbek and Russian questions early
 - [x] `POST /api/chat`: streaming, tools `search_documents` and `create_ticket`
 - [x] Citations checked by code, with the exact passage
-- [ ] Conversation memory for follow-up questions. Remove old numbers like [2] from the history: in a
-      new answer they would point to another passage
+- [x] Conversation memory for follow-up questions
 - [ ] Customer chat page, works on a phone
 
 ## Friday: admin, safety, evaluation
@@ -85,6 +84,18 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
   sentence about VAT cited a passage that says it about "Ofisgacha", because the page was split there.
 - **Facts come only from a new search.** Chat history helps to understand a question, but a deleted
   document must not be answered from memory.
+- **Memory: the last 8 messages, at most 6,000 characters.** They only show what the customer means.
+  Old numbers like [2] are removed, because in a new answer they would point to another passage. We
+  tested the rule above: after we deleted the price documents, the same question did not get the old
+  price again.
+- **A message like "10 kg?" keeps the language of the messages before it.**
+- **Our code adds up domestic prices (`calculate_prices`).** In a follow-up question the model did not
+  think, and 2 of 5 sums were wrong. Now it only picks the numbers; our code checks that they are in
+  the passages and calculates. It cannot see if the model picked the wrong row. We round up to whole
+  kilograms; the FAQ says so only for the first one, so the answer mentions it.
+- **An empty answer becomes a ticket.** The model sometimes tried to call another tool when it had to
+  write, mostly after two searches without a result. Then our code opens the ticket and tells the
+  customer.
 - **Our code checks every citation.** A number like [9] that the agent never gave to the model is
   removed before the customer sees it. The page gets the exact text of the passage from our database,
   not from the model. The check proves that the passage was found for this answer, not that it says

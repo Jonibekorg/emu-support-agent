@@ -2,23 +2,25 @@
 
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import closing
 from dataclasses import asdict
 from typing import Any
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.ai import AiBusyError, AiError, GeminiClient, Tool, ToolCall
+from app.ai import AiBusyError, GeminiClient, Tool, ToolCall, Turn
 from app.citations import CitationCheck
 from app.db.models import Message
-from app.language import answer_language
+from app.language import ENGLISH, RUSSIAN, UZBEK_CYRILLIC, UZBEK_LATIN, answer_language
 from app.logs import logger
+from app.prices import CALCULATE_PRICES, calculate_prices
 from app.search import Passage, search_documents
 from app.tickets import open_ticket
 from app.usage import log_chat
 
-# Search, search again, open a ticket, answer. The free limit is 15 calls per minute for all.
+# Search, search again, open a ticket or calculate, answer.
+# The free limit is 15 calls per minute for all customers together.
 MAX_CALLS = 4
 MAX_SEARCHES = 2
 # No new AI call after this time: the customer should hear "busy" instead of waiting on.
@@ -41,12 +43,19 @@ What to do
   EMU Express. Do not open a ticket for it.
 - Answer a greeting or thanks with one friendly sentence.
 
+Follow-up questions
+- Earlier messages only show what the customer means now. Answer only the last message.
+- Earlier answers are not a source: they can be out of date. Search again, even if the fact was
+  already said. If the new passages do not contain it, say that you do not have it.
+- Do not open or mention a ticket because of an older question.
+
 Prices
 - Never guess a price. First check that the table is for the right service: "Ofisgacha" is to the
   office, "Uygacha" is to the door, "Xalqaro" is international.
-- Up to 20 kg: price = first kg + (weight - 1) x next kg, from the same zone and the same distance
-  group. Give the total for the weight that was asked. Above 20 kg other rates begin: give the
-  rates from the table and send the customer to the calculator on emu.uz.
+- Prices for more than 1 kg come only from calculate_prices. Never add them up yourself, also not
+  in a follow-up question. Take first kg and next kg from the same zone and the same distance group.
+- Above 20 kg other rates begin: give the rates from the table and send the customer to the
+  calculator on emu.uz.
 - Say the tariff, the zone, and whether VAT (QQS) is included. If the zone is unknown, give the
   total for every zone.
 
@@ -71,6 +80,8 @@ TOOLS = [
                     "type": "string",
                     "description": (
                         "A full question in Uzbek (Latin letters) with all details, not one word. "
+                        "For a follow-up question add what is missing from the earlier messages: "
+                        "the tariff, the city, the weight. "
                         "For a domestic price name the tariff and the zones, for example: "
                         "O'zbekiston bo'ylab \"Uygacha\" tarifi, zonalar bo'yicha 1 kg narxi"
                     ),
@@ -99,7 +110,33 @@ TOOLS = [
             "required": ["summary"],
         },
     ),
+    CALCULATE_PRICES,
 ]
+
+# The only answers that are not written by the model: the ticket number, and a request for a contact
+# if there is none yet.
+PASSED_TO_HUMAN = {
+    UZBEK_LATIN: (
+        "Afsuski, hozir bu savolga aniq javob bera olmayman. {} raqamli murojaat ochildi, "
+        "mutaxassisimiz yordam beradi.",
+        "Telefon raqamingiz yoki Telegram nomingizni yozib qoldiring.",
+    ),
+    UZBEK_CYRILLIC: (
+        "Афсуски, ҳозир бу саволга аниқ жавоб бера олмайман. {} рақамли мурожаат очилди, "
+        "мутахассисимиз ёрдам беради.",
+        "Телефон рақамингиз ёки Telegram номингизни ёзиб қолдиринг.",
+    ),
+    RUSSIAN: (
+        "К сожалению, сейчас я не могу точно ответить на этот вопрос. Создано обращение № {}, "
+        "вам поможет специалист.",
+        "Оставьте, пожалуйста, номер телефона или имя в Telegram.",
+    ),
+    ENGLISH: (
+        "Sorry, I cannot give you a reliable answer to this right now. A human will help you: "
+        "your ticket number is {}.",
+        "Please leave your phone number or Telegram name.",
+    ),
+}
 
 # (name, data): what the website receives. See app/api/chat.py for the list.
 Event = tuple[str, dict[str, Any]]
@@ -126,11 +163,12 @@ class Agent:
         self._has_ticket = False
         self._language = ""
 
-    def answer(self, message: str) -> Iterator[Event]:
+    def answer(self, message: str, earlier: Sequence[Turn] = ()) -> Iterator[Event]:
         """Gives the events of the answer. Raises AiError if the AI does not work."""
-        self._language = answer_language(message)
+        asked_before = [turn.text for turn in earlier if turn.from_customer]
+        self._language = answer_language(message, asked_before)
         system = f"{SYSTEM_PROMPT}\nWrite the whole answer in {self._language}."
-        chat = self._ai.start_chat(system, TOOLS, message)
+        chat = self._ai.start_chat(system, TOOLS, message, earlier)
         text = ""
         started = time.perf_counter()
 
@@ -165,7 +203,16 @@ class Agent:
             chat.add_tool_results(results)
 
         if not text.strip():
-            raise AiError("The AI service sent an empty answer.")
+            # In real tests the model sometimes wanted another tool instead of writing the last
+            # answer, mostly when the documents had none. So our code passes it to a human.
+            logger.warning("empty_answer", extra={"fields": {"request_id": self._request_id}})
+            result, event = self._create_ticket(message, None)
+            yield event
+            text, ask_contact = PASSED_TO_HUMAN[self._language]
+            text = text.format(result["ticket_number"])
+            if not result["has_contact"]:
+                text += " " + ask_contact
+            yield "text", {"text": text}
         self._save(text.strip())
         self._log_citation_problems()
         yield "citations", {"numbers": self._citations.cited}
@@ -185,6 +232,9 @@ class Agent:
             if not isinstance(summary, str) or not summary.strip():
                 return {"error": "summary is missing"}, None
             return self._create_ticket(summary, contact if isinstance(contact, str) else None)
+        if call.name == CALCULATE_PRICES.name:
+            result = calculate_prices(call.args, [p.content for p in self._passages])
+            return result | {"reminder": f"Write the answer in {self._language}."}, None
         return {"error": "This tool does not exist."}, None
 
     def _search(self, query: str) -> tuple[dict[str, Any], Event | None]:
@@ -207,8 +257,14 @@ class Agent:
             # Said again here, because the model follows the last thing it reads best.
             "reminder": f"Write the answer in {self._language}.",
         }
-        if not new:
-            result["note"] = "Nothing new was found."
+        notes = [] if new else ["Nothing new was found."]
+        if self._searches == MAX_SEARCHES:
+            notes.append(
+                "This was the last search. If the passages answer the question, answer now. "
+                "If not, call create_ticket now."
+            )
+        if notes:
+            result["note"] = " ".join(notes)
         keys = ("number", "document_name", "source_url", "content")
         return result, ("sources", {"sources": [{key: p[key] for key in keys} for p in new]})
 

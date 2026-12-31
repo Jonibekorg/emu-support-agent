@@ -14,6 +14,7 @@ from app.config import Settings
 from app.db.models import EMBEDDING_SIZE, Chunk, Conversation, Document, Message, Ticket, UsageLog
 from app.language import ENGLISH, RUSSIAN, UZBEK_CYRILLIC, UZBEK_LATIN, answer_language
 from app.main import create_app
+from app.memory import earlier_turns
 
 
 def search(query="narx"):
@@ -33,7 +34,8 @@ class FakeAi:
         self.results = []
         self.system = ""
 
-    def start_chat(self, system, tools, message):
+    def start_chat(self, system, tools, message, earlier=()):
+        self.earlier = [(turn.from_customer, turn.text) for turn in earlier]
         self.system = system
         return FakeChat(self)
 
@@ -158,6 +160,42 @@ def test_only_real_citations_reach_the_customer(db, database_url):
     assert source["content"] == "passage 1"
 
 
+@pytest.mark.parametrize(
+    ("question", "start"),
+    [("Dron bormi?", "Afsuski"), ("Есть дроны?", "К сожалению"), ("Дрон борми?", "Афсуски")],
+)
+def test_empty_answer_still_reaches_a_human(db, database_url, question, start):
+    # The model wants one more tool, although it must write the last answer.
+    ai = FakeAi([search()], [search()], [search()], [" ", ToolCall("create_ticket", {}, None)])
+    events = send(db, database_url, ai, question)
+    [saved] = rows(db, Ticket)
+    assert saved.summary == question
+    assert ("ticket", {"id": saved.id, "has_contact": False}) in events
+    assert events[-1] == ("done", {})
+    answer = rows(db, Message)[-1].content
+    assert answer.startswith(start) and str(saved.id) in answer
+    assert "Telegram" in answer
+
+    # After the customer left a number, nobody asks for it again.
+    chat = {"conversation_id": events[0][1]["id"]}
+    contact = ticket(contact="+998901234567")
+    send(db, database_url, FakeAi([contact], ["Ok."]), "+998 90 123 45 67", **chat)
+    send(db, database_url, FakeAi([search()], [" "]), question, **chat)
+    answer = rows(db, Message)[-1].content
+    assert str(saved.id) in answer and "Telegram" not in answer
+
+
+def test_prices_are_added_up_by_our_code(db, database_url):
+    with db.begin() as session:
+        session.scalars(select(Chunk).order_by(Chunk.id)).first().content = "0-zona 32 000, 4 000"
+    zone = {"zone": "0-zona", "first_kg": 32000, "next_kg": 4000}
+    price = ToolCall("calculate_prices", {"weight_kg": 10, "zones": [zone]}, None)
+    ai = FakeAi([price], [search()], [price], ["68 000 so'm [1]."])
+    assert send(db, database_url, ai)[-1] == ("done", {})
+    assert "not in the passages" in ai.results[0]["error"]  # Nothing was found yet.
+    assert ai.results[2]["totals"] == [{"zone": "0-zona", "total": "68 000"}]
+
+
 def test_answer_without_facts_has_no_citations(db, database_url):
     events = send(db, database_url, FakeAi([ticket()], ["Ticket opened [1]."]))
     assert events[-2] == ("citations", {"numbers": []})
@@ -169,7 +207,7 @@ def test_loop_always_ends_and_searches_only_twice(db, database_url):
     assert ai.tool_uses == ["must", "may", "may", "never"]
     # The second search found the same passages, so no number is used twice.
     assert [len(data["sources"]) for name, data in events if name == "sources"] == [5, 0]
-    assert ai.results[1]["note"] == "Nothing new was found."
+    assert ai.results[1]["note"].startswith("Nothing new was found. This was the last search.")
     assert "No more searches" in ai.results[2]["error"]
     assert "Write the answer" in ai.results[2]["note"]
     assert events[-1] == ("done", {})
@@ -219,9 +257,8 @@ def test_wrong_tool_calls_get_an_explanation(db, database_url):
         ([[AiError("Check GEMINI_API_KEY.")]], "unavailable"),
         ([[search()], ["22 000 ", AiBusyError("The connection broke.")]], "busy"),
         ([[search()], [RuntimeError("secret detail")]], "unavailable"),
-        ([[search()], [" "]], "unavailable"),
     ],
-    ids=["busy", "wrong key", "breaks halfway", "bug", "empty answer"],
+    ids=["busy", "wrong key", "breaks halfway", "bug"],
 )
 def test_customer_sees_only_a_code_when_something_fails(db, database_url, steps, code):
     events = send(db, database_url, FakeAi(*steps))
@@ -268,6 +305,68 @@ def test_wrong_requests_are_refused_before_any_ai_call(db, database_url, body, s
 )
 def test_language_of_the_answer(message, language):
     assert answer_language(message) == language
+
+
+@pytest.mark.parametrize(
+    ("earlier", "message", "language"),
+    [
+        (["How much is 6 kg?"], "10 kg?", ENGLISH),
+        (["How much is 6 kg?"], "And 10 кг", ENGLISH),
+        (["How much is 6 kg?"], "Tashkent - Samarkand", ENGLISH),
+        (["How much is 6 kg?"], "Size limit?", ENGLISH),
+        (["How much is 6 kg?"], "Menu?", ENGLISH),
+        (["How much is 6 kg?"], "Sizda ofis bormi?", UZBEK_LATIN),
+        (["Сколько стоит 6 кг?"], "10 kg?", RUSSIAN),
+        (["Сколько стоит 6 кг?", "10 kg?"], "+998 90 123 45 67", RUSSIAN),
+        (["Уйгача 6 кг қанча?"], "10 кг?", UZBEK_CYRILLIC),
+        (["Уйгача 6 кг қанча?"], "Тошкент", UZBEK_CYRILLIC),
+        (["Uygacha 6 kg qancha?"], "10 kg-chi?", UZBEK_LATIN),
+        # The customer can change the language at any time.
+        (["How much is 6 kg?"], "Samarqandga 10 kg qancha?", UZBEK_LATIN),
+        (["Сколько стоит 6 кг?"], "Rahmat", UZBEK_LATIN),
+        (["Уйгача 6 кг қанча?"], "А сколько стоит 10 кг?", RUSSIAN),
+        (["Uygacha 6 kg qancha?"], "And for 10 kg?", ENGLISH),
+        (["Uygacha 6 kg qancha?"], "Есть скидка?", RUSSIAN),
+    ],
+)
+def test_language_of_a_follow_up_question(earlier, message, language):
+    assert answer_language(message, earlier) == language
+
+
+def test_follow_up_question_comes_with_the_earlier_messages(db, database_url):
+    send(db, database_url, FakeAi([search()], ["Another customer."]), "Other chat")
+    events = send(db, database_url, FakeAi([search()], ["52 000 so'm [3]."]), "Uygacha 6 kg?")
+    chat = {"conversation_id": events[0][1]["id"]}
+    # The answer to the second question fails, so it is not saved.
+    send(db, database_url, FakeAi([AiBusyError("busy")]), "10 kg-chi?", **chat)
+    ai = FakeAi([search()], ["68 000 so'm [1]."])
+    send(db, database_url, ai, "Alo?", **chat)
+    assert ai.earlier == [
+        (True, "Uygacha 6 kg?"),
+        (False, "52 000 so'm."),  # Without [3]: now it would mean another passage.
+        (True, "10 kg-chi?"),
+    ]
+    assert [message.content for message in rows(db, Message)][-1] == "68 000 so'm [1]."
+
+
+def test_memory_is_short_and_starts_with_the_customer(db):
+    def remembered(*contents):
+        with db() as session:  # Never saved: the session is closed without a commit.
+            conversation = Conversation()
+            session.add(conversation)
+            session.flush()
+            for number, content in enumerate(contents):
+                role = "assistant" if number % 2 else "user"
+                session.add(Message(conversation_id=conversation.id, role=role, content=content))
+                session.flush()
+            return [turn.text for turn in earlier_turns(session, conversation.id)]
+
+    assert remembered() == []
+    assert remembered(*"abcdefghij") == list("cdefghij")
+    # Message b is an answer whose question is already forgotten.
+    assert remembered(*"abcdefghi") == list("cdefghi")
+    assert remembered("a", "b", "c" * 5000, "d" * 1000) == ["c" * 5000, "d" * 1000]
+    assert remembered("a", "b", "c" * 5000, "d" * 1001) == []
 
 
 def test_model_is_told_the_language_before_and_after_the_passages(db, database_url):
