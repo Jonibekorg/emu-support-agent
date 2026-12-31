@@ -55,7 +55,7 @@ def test_text_is_cleaned():
     ("data", "message"),
     [
         (b" \n ", "no text"),
-        (b"abc\x00def", "not a text file"),
+        (b"abc\x00def", "not a PDF or a text file"),
         ("Привет".encode("cp1251"), "UTF-8"),
     ],
 )

@@ -2,18 +2,27 @@
 
 import { stopAfter } from "./abort";
 import { API_URL, readProblem } from "./api";
-import type { Problem } from "./chat";
+import { problemText, type Problem } from "./chat";
 
 // sessionStorage: the browser forgets the token when the tab is closed.
 // Not a cookie: the backend is another site, and many phones block cookies between sites.
 const TOKEN_KEY = "admin-token";
-const MAX_WAIT_MS = 60_000;
+// The backend may need 2 minutes to load a slow web page.
+const MAX_WAIT_MS = 180_000;
 
 /** The backend did not do what we asked. "not_logged_in" means: show the login again. */
 export class AdminError extends Error {
   constructor(readonly problem: Problem) {
     super(problem.code);
   }
+}
+
+export function errorText(error: unknown): string {
+  return problemText(error instanceof AdminError ? error.problem : { code: "unavailable" });
+}
+
+export function isLoggedOut(error: unknown): boolean {
+  return error instanceof AdminError && error.problem.code === "not_logged_in";
 }
 
 /** Returns the email of the admin. */
@@ -34,7 +43,7 @@ export async function currentAdmin(): Promise<string | null> {
   try {
     return (await (await adminRequest("/me")).json()).email;
   } catch (error) {
-    if (error instanceof AdminError && error.problem.code === "not_logged_in") return null;
+    if (isLoggedOut(error)) return null;
     throw error;
   }
 }
@@ -45,7 +54,7 @@ export async function logOut(): Promise<void> {
     await adminRequest("/logout", { method: "POST" });
   } catch (error) {
     // The session was already over: that is what we want.
-    if (error instanceof AdminError && error.problem.code === "not_logged_in") return;
+    if (isLoggedOut(error)) return;
     throw error;
   }
   sessionStorage.removeItem(TOKEN_KEY);
@@ -58,9 +67,7 @@ export async function adminRequest(path: string, options: RequestInit = {}): Pro
   try {
     return await request(path, { ...options, headers });
   } catch (error) {
-    if (error instanceof AdminError && error.problem.code === "not_logged_in") {
-      sessionStorage.removeItem(TOKEN_KEY);
-    }
+    if (isLoggedOut(error)) sessionStorage.removeItem(TOKEN_KEY);
     throw error;
   }
 }

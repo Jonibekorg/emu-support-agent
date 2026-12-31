@@ -10,18 +10,28 @@ import sys
 from getpass import getpass
 
 from sqlalchemy import make_url
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from app.auth import clean_email, set_admin
 from app.config import Settings, get_settings
 from app.db.session import make_session_factory
 
 
+def _online_url(address: str) -> str:
+    url = make_url(Settings(_env_file=None, database_url=address).database_url)
+    if (url.host or "").endswith(".neon.tech"):
+        # Encrypted from the first byte. Some networks swallow the normal greeting of Postgres, and
+        # then the connection waits until it times out (seen on a real Wi-Fi).
+        url = url.update_query_dict({"sslmode": "require"} | dict(url.query))
+        url = url.update_query_dict({"sslnegotiation": "direct"})
+    return url.render_as_string(hide_password=False)
+
+
 def main() -> None:
     if "--online" in sys.argv[1:]:
         address = getpass("Database address (hidden): ").strip().strip("'\"")
         try:
-            url = Settings(_env_file=None, database_url=address).database_url
+            url = _online_url(address)
             target = make_url(url)
         except (ValueError, SQLAlchemyError):
             sys.exit("This is not a database address.")  # Without the address: it has a password.
@@ -42,6 +52,10 @@ def main() -> None:
             created = set_admin(session, email, password)
     except ValueError as error:
         sys.exit(f"{error} Nothing was changed.")
+    except OperationalError as error:
+        # The reason of the database: a wrong host or password, for example. It never contains the
+        # password itself.
+        sys.exit(f"No connection to the database. Nothing was changed.\n{error.orig}")
     except SQLAlchemyError as error:
         sys.exit(f"The database did not accept it ({type(error).__name__}). Is it up to date?")
     print("The admin is ready." if created else "The password is changed. Old sessions are closed.")

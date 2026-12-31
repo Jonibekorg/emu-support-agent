@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 from fastapi.routing import APIRoute
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, make_url, select, text, update
 
 from app import create_admin
 from app.api.admin import require_admin, router
@@ -215,3 +215,29 @@ def test_the_command_creates_an_admin(db, database_url, monkeypatch, capsys):
     assert "The admin is ready." in printed
     assert "a new long password" not in printed
     assert log_in(db, "198.51.100.7", "second@example.com", "a new long password")
+
+
+def test_the_command_explains_a_failed_connection(database_url, monkeypatch):
+    wrong = make_url(database_url).set(password="secret-of-the-database")
+    address = wrong.set(database="does_not_exist").render_as_string(hide_password=False)
+    hidden = iter([address, "a new long password", "a new long password"])
+    monkeypatch.setattr("sys.argv", ["create_admin", "--online"])
+    monkeypatch.setattr(create_admin, "getpass", lambda _: next(hidden))
+    monkeypatch.setattr("builtins.input", lambda _: EMAIL)
+    with pytest.raises(SystemExit) as stopped:
+        create_admin.main()
+    message = str(stopped.value)
+    assert "No connection to the database" in message
+    assert "connection failed" in message
+    assert "secret-of-the-database" not in message
+
+
+def test_neon_is_reached_with_direct_encryption():
+    neon = "postgresql://u:p%40ss@ep-x.eu-central-1.aws.neon.tech/neondb"
+    for address in (neon, f"{neon}?sslmode=verify-full&channel_binding=require"):
+        url = make_url(create_admin._online_url(address))
+        assert url.password == "p@ss"
+        assert url.query["sslnegotiation"] == "direct"
+        assert url.query["sslmode"] == ("verify-full" if "verify" in address else "require")
+    # Our own test database has no encryption.
+    assert not make_url(create_admin._online_url("postgresql://u:p@localhost/db")).query

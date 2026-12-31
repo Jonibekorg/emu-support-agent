@@ -23,7 +23,8 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 
 ## Friday: admin, safety, evaluation
 - [x] Admin login with hashed passwords
-- [ ] Admin pages: documents, conversations, tickets, usage
+- [x] Admin page: documents (add a file, a web page or a text; list; delete)
+- [ ] Admin pages: conversations, tickets, usage
 - [x] Rate limit per IP and hard daily budget (done early, so the chat never goes online without them)
 - [ ] After the deploy: send a message; the Render log must not show `visitor_address_missing`. Then
       check that Wi-Fi and phone data each have their own limit
@@ -65,8 +66,8 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
   all.** In a small test a message cost $0.001 to $0.006 and 2 calls, so the calls run out first, after
   roughly 100 to 200 messages. All four numbers can be changed in Render without new code.
 - **The budget is hard.** Before an answer starts, we reserve the most it can cost ($0.13 and 4 calls).
-  So many messages in the same moment cannot break it. Document uploads count too, but nothing stops
-  them yet; that comes with the admin pages.
+  So many messages in the same moment cannot break it. Document uploads reserve
+  the same amount, so they stop too when the budget is used up.
 - **The budget day starts at midnight in California**, like Google's free limit.
 - **The visitor's address comes from `CF-Connecting-IP`.** Cloudflare, in front of Render, refuses
   requests that fake it (tested: 403). `X-Forwarded-For` can be faked. The browser must call Render
@@ -113,5 +114,9 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - **5 wrong passwords per address, then 15 minutes of waiting.** We count the attempt before we check
   the password, so many guesses in the same moment cannot pass. Addresses older than 15 minutes are
   deleted at the next login.
+- **Only admins add documents.** Otherwise anyone could add a false price, and the chat would repeat it.
+- **Adding a document has two parts.** Reading it takes seconds, so a mistake is shown at once. The AI
+  part can take minutes and runs in the background, while the page shows "Preparing for search". If
+  the server stops in the middle, the document is shown as failed after 10 minutes.
 - **Tickets can start without a contact.** "Let me talk to a human" creates one immediately.
 - **Admin conversations keep a copy of the chunks**, so they stay readable after a document is deleted.

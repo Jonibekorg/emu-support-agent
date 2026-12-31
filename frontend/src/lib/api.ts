@@ -60,5 +60,6 @@ export async function readProblem(response: Response): Promise<Problem> {
   const body = await response.json().catch(() => null);
   const code = body?.detail?.code;
   if (typeof code !== "string") return { code: "unavailable" };
-  return { code, retryAfterSeconds: body.detail.retry_after_s };
+  const { retry_after_s: retryAfterSeconds, message } = body.detail;
+  return { code, retryAfterSeconds, message };
 }
