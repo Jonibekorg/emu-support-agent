@@ -22,9 +22,10 @@ from app.logs import logger
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 # Vectors from different models cannot be compared. A new model means new embeddings for all.
-EMBEDDING_MODEL = "gemini-embedding-2"
+# On 2 January 2027 Google began to refuse gemini-embedding-2 without paid billing (error 403).
+EMBEDDING_MODEL = "gemini-embedding-001"
 # The paid list price. We use the free tier, but $0 would make the daily budget untestable.
-EMBEDDING_USD_PER_MILLION_TOKENS = Decimal("0.20")
+EMBEDDING_USD_PER_MILLION_TOKENS = Decimal("0.15")
 # Tested in Uzbek and Russian. The free tier allows 15 calls per minute and 500 per day.
 CHAT_MODEL = "gemini-3.5-flash-lite"
 CHAT_INPUT_USD_PER_MILLION_TOKENS = Decimal("0.30")
@@ -123,30 +124,29 @@ class GeminiClient:
     def embed_document(self, title: str, chunks: list[str]) -> Iterator[EmbeddingBatch]:
         """Gives the batches one by one, so the caller can log the cost of each call at once.
 
-        This model has no "task type" setting: the text itself says that it is a document.
-        A question starts with a task instead, see embed_question.
+        The task type tells the model that these are documents. A question has another one.
         """
         for batch in batched(chunks, BATCH_SIZE):
-            yield self._embed([f"title: {title} | text: {chunk}" for chunk in batch])
+            yield self._embed([f"{title}\n{chunk}" for chunk in batch], "RETRIEVAL_DOCUMENT")
 
     def embed_question(self, question: str) -> EmbeddingBatch:
-        return self._embed([f"task: question answering | query: {question}"], CUSTOMER)
+        return self._embed([question], "QUESTION_ANSWERING", CUSTOMER)
 
     def start_chat(
         self, system: str, tools: list[Tool], message: str, earlier: Sequence[Turn] = ()
     ) -> "Chat":
         return Chat(self, system, tools, message, earlier)
 
-    def _embed(self, texts: list[str], patience: Patience = UPLOAD) -> EmbeddingBatch:
+    def _embed(
+        self, texts: list[str], task_type: str, patience: Patience = UPLOAD
+    ) -> EmbeddingBatch:
         requests = [
             {
                 "model": f"models/{EMBEDDING_MODEL}",
                 "content": {"parts": [{"text": text}]},
-                # autoTruncate=False: an error is better than silently losing half of a text.
-                "embedContentConfig": {
-                    "outputDimensionality": EMBEDDING_SIZE,
-                    "autoTruncate": False,
-                },
+                # Longer texts are cut silently after 2,048 tokens. Our chunks are far shorter.
+                "taskType": task_type,
+                "outputDimensionality": EMBEDDING_SIZE,
             }
             for text in texts
         ]
@@ -155,7 +155,7 @@ class GeminiClient:
         )
         try:
             answer = response.json()
-            # No normalising: this model already returns vectors of length 1.
+            # No normalising: the search uses the cosine distance, which ignores the length.
             vectors = [embedding["values"] for embedding in answer["embeddings"]]
             tokens = answer.get("usageMetadata", {}).get("promptTokenCount")
         except (ValueError, KeyError, TypeError, AttributeError) as error:

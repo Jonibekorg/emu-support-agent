@@ -52,8 +52,9 @@ One step at a time: build, test, commit, deploy, explain. Our deadline: Saturday
 - **A customer never waits long.** Google once needed 2 minutes for one answer, so a call may take 30
   seconds and we start no new call after 45. Then the customer sees "busy, try again".
 - **One open ticket per conversation**, and it keeps only a contact that the customer really wrote.
-- **Embedding model: `gemini-embedding-2`.** It has a free tier, reports real token counts (our test
-  of `gemini-embedding-001` returned none) and has no shutdown date.
+- **Embedding model: `gemini-embedding-001`.** We used `gemini-embedding-2`, but on 2 January 2027
+  Google began to refuse it on our free key (error 403, "eligible paid billing account"). The older
+  model still works. It reports no token counts, so we guess high: 1 token per character.
 - **Same document = same clean text.** We hash the text, not the file or the address, because the HTML
   of a page can change while its text stays the same.
 - **One language version per page: the first one saved stays.** We load the Uzbek pages. We tested 10
