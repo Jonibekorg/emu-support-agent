@@ -55,8 +55,9 @@ def test_request_has_the_title_the_text_and_the_size():
     google.embed(["1 kg: 22 000"])
     [request] = google.requests
     [item] = json.loads(request.content)["requests"]
-    assert item["content"]["parts"] == [{"text": "title: Tariffs | text: 1 kg: 22 000"}]
-    assert item["embedContentConfig"]["outputDimensionality"] == EMBEDDING_SIZE
+    assert item["content"]["parts"] == [{"text": "Tariffs\n1 kg: 22 000"}]
+    assert item["taskType"] == "RETRIEVAL_DOCUMENT"
+    assert item["outputDimensionality"] == EMBEDDING_SIZE
     assert request.headers["x-goog-api-key"] == KEY
     assert KEY not in str(request.url)
 
@@ -70,13 +71,13 @@ def test_many_chunks_need_two_calls_and_keep_their_order():
 def test_cost_uses_real_tokens_and_the_paid_price():
     [batch] = FakeGoogle().embed(["a", "b"])
     assert batch.input_tokens == 20
-    assert batch.cost_usd == Decimal("0.000004")  # 20 tokens at $0.20 per million
+    assert batch.cost_usd == Decimal("0.000003")  # 20 tokens at $0.15 per million
 
 
 def test_missing_token_count_is_never_free():
     vectors = [{"values": [0.1] * EMBEDDING_SIZE}]
     [batch] = FakeGoogle(httpx2.Response(200, json={"embeddings": vectors})).embed(["text"])
-    assert batch.input_tokens == len("title: Tariffs | text: text")
+    assert batch.input_tokens == len("Tariffs\ntext")
     assert batch.cost_usd > 0
 
 
@@ -135,8 +136,8 @@ def test_question_is_marked_as_a_question():
     google = FakeGoogle()
     assert len(google.client().embed_question("Narxi qancha?").vectors) == 1
     [item] = json.loads(google.requests[0].content)["requests"]
-    text = "task: question answering | query: Narxi qancha?"
-    assert item["content"]["parts"] == [{"text": text}]
+    assert item["taskType"] == "QUESTION_ANSWERING"
+    assert item["content"]["parts"] == [{"text": "Narxi qancha?"}]
 
 
 def test_customer_does_not_wait_long_for_a_busy_ai():
